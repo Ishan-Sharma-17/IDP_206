@@ -1,8 +1,10 @@
 from machine import Pin, PWM
 from utime import sleep
 
-line_left = Pin(8, Pin.IN)
-line_right = Pin(7, Pin.IN)
+line_left = Pin(4, Pin.IN) #Left-most line sensor
+line_leftMid = Pin(8, Pin.IN) #Left middle line sensor
+line_right= Pin(10, Pin.IN) #Right-most line sensor 
+line_rightMid = Pin(7, Pin.IN) #Right middle line sensor
 
 class Motor:
     def __init__(self, dirPin, PWMPin):
@@ -34,38 +36,76 @@ class Motor:
 def test_line():
     motorleft = Motor(dirPin=0, PWMPin=1)  # Motor 3 is controlled from Motor Driv2 #1, which is on GP4/5
     motorright = Motor(dirPin=3, PWMPin=2)
+
     left_speed = 95
     right_speed = 100
-    correction = 0
-    correction_step = 1
-    max_correction = 40
+
+    turnLeft = False
+    turnRight = False
 
     sleep(1)
 
     while True:
+        left = line_left.value()
+        right = line_right.value()
+        leftMid = line_leftMid.value()
+        rightMid = line_rightMid.value()
 
-        left = line_left.value()         # Value of the left line sensor (1 if seeing line, 0 if not seeing line)
-        right = line_right.value()       # Value of the right line sensor (1 if seeing line, 0 if not seeing line)
-    
-        if left == 1 and right == 0:
-            # The line is on the left, so gradually steer left.
-            correction = max(-max_correction, correction - correction_step)
-        elif right == 1 and left == 0:
-            # The line is on the right, so gradually steer right.
-            correction = min(max_correction, correction + correction_step)
-        else:
-            # Drive straight when both sensors agree.
-            correction = 0
+        # if turnLeft:
+        #     while leftMid == 0:
+        #         motorleft.drive(left_speed*0.7)
+        #         leftMid = line_leftMid.value()
+        #     turnLeft = False
 
-        # A negative correction slows the left motor; a positive correction
-        # slows the right motor.
-        motorleft.drive(left_speed + correction)
-        motorright.drive(right_speed - correction)
+        # if turnRight:
+        #     while rightMid == 0:
+        #         motorright.drive(right_speed*0.7)
+        #         rightMid = line_rightMid.value()
+        #     turnRight = False
 
-        print("right sensor:", right)
-        print("left sensor:", left)
+        #Line Correction Logic
+        if leftMid == 1 and rightMid == 1:
+            # Both sensors see the line, drive straight
+            motorleft.Forward(left_speed)
+            motorright.Forward(right_speed)
 
-        sleep(0.01)
+        elif leftMid == 1 and rightMid == 0:
+            while (leftMid == 1 and rightMid == 0):
+                # The line is on the left, so gradually steer left.
+                #correction = max(-max_correction, correction - correction_step)
+                motorleft.Forward(left_speed*0.7)
+                leftMid = line_leftMid.value()
+                rightMid = line_rightMid.value()
+
+        elif leftMid == 0 and rightMid == 1:
+            while (leftMid == 0 and rightMid == 1):
+                # The line is on the right, so gradually steer right.
+                #correction = min(max_correction, correction + correction_step)
+                motorright.Forward(right_speed*0.7)
+                leftMid = line_leftMid.value()
+                rightMid = line_rightMid.value()
+
+        #Turning Logic
+        # if left == 1 and leftMid == 1 and rightMid == 1:
+        #     #Turn Left condition
+        #     turnLeft = True
+        #     while (left != 0 and leftMid != 0 and rightMid != 0):
+        #         left = line_left.value()
+        #         leftMid = line_leftMid.value()
+        #         rightMid = line_rightMid.value()
+
+        # elif right == 1 and leftMid == 1 and rightMid == 1:
+        #     #Turn Right condition
+        #     turnRight = True
+        #     while (right != 0 and leftMid != 0 and rightMid != 0):
+        #         right = line_right.value()
+        #         leftMid = line_leftMid.value()
+        #         rightMid = line_rightMid.value()
+            
+
+
+
+
 
 # MAIN FUNCTION
 if __name__ == "__main__":
