@@ -1,9 +1,9 @@
 from machine import Pin, PWM
 from utime import sleep
 
-line_left = Pin(4, Pin.IN) #Left-most line sensor
+line_left = Pin(10, Pin.IN) #Left-most line sensor
 line_leftMid = Pin(8, Pin.IN) #Left middle line sensor
-line_right= Pin(10, Pin.IN) #Right-most line sensor 
+line_right= Pin(11, Pin.IN) #Right-most line sensor 
 line_rightMid = Pin(7, Pin.IN) #Right middle line sensor
 
 class Motor:
@@ -33,15 +33,44 @@ class Motor:
             self.Forward(-speed)
 
 
+def turn_90(motorleft, motorright, turn_left, speed=70):
+    """Pivot until the middle sensors lose and then reacquire the line."""
+
+    # Keep moving forward until both middle sensors lose the line
+    while line_leftMid.value() == 1 or line_rightMid.value() == 1:
+        motorleft.Forward(95)
+        motorright.Forward(100)
+        sleep(0.01)
+
+    sleep(1)  # Stop after the robot has passed the edge
+
+    # Stop after the robot has passed the edge
+    motorleft.off()
+    motorright.off()
+    sleep(0.5)
+
+    # Keep pivoting until either middle sensor finds the new line
+    while line_leftMid.value() == 0 and line_rightMid.value() == 0:
+        # Pivot toward the turn
+        if turn_left:
+            motorleft.drive(-speed)
+            motorright.drive(speed)
+        else:
+            motorleft.drive(speed)
+            motorright.drive(-speed)
+
+    # Stop the motors
+    motorleft.off()
+    motorright.off()
+
+
 def test_line():
-    motorleft = Motor(dirPin=0, PWMPin=1)  # Motor 3 is controlled from Motor Driv2 #1, which is on GP4/5
+    motorleft = Motor(dirPin=0, PWMPin=1)
     motorright = Motor(dirPin=3, PWMPin=2)
 
     left_speed = 95
     right_speed = 100
-
-    turnLeft = False
-    turnRight = False
+    turn_speed_factor = 0.7
 
     sleep(1)
 
@@ -51,62 +80,33 @@ def test_line():
         leftMid = line_leftMid.value()
         rightMid = line_rightMid.value()
 
-        # if turnLeft:
-        #     while leftMid == 0:
-        #         motorleft.drive(left_speed*0.7)
-        #         leftMid = line_leftMid.value()
-        #     turnLeft = False
+        # An outer sensor plus both middle sensors indicates a 90-degree turn.
+        if left == 1:
+            turn_90(motorleft, motorright, turn_left=True)
+            continue
+        elif right == 1:
+            turn_90(motorleft, motorright, turn_left=False)
+            continue
 
-        # if turnRight:
-        #     while rightMid == 0:
-        #         motorright.drive(right_speed*0.7)
-        #         rightMid = line_rightMid.value()
-        #     turnRight = False
-
-        #Line Correction Logic
+        # Line correction using only the two middle sensors.
         if leftMid == 1 and rightMid == 1:
-            # Both sensors see the line, drive straight
             motorleft.Forward(left_speed)
             motorright.Forward(right_speed)
-
         elif leftMid == 1 and rightMid == 0:
-            while (leftMid == 1 and rightMid == 0):
-                # The line is on the left, so gradually steer left.
-                #correction = max(-max_correction, correction - correction_step)
-                motorleft.Forward(left_speed*0.7)
-                leftMid = line_leftMid.value()
-                rightMid = line_rightMid.value()
-
+            motorleft.Forward(left_speed * turn_speed_factor)
+            motorright.Forward(right_speed)
         elif leftMid == 0 and rightMid == 1:
-            while (leftMid == 0 and rightMid == 1):
-                # The line is on the right, so gradually steer right.
-                #correction = min(max_correction, correction + correction_step)
-                motorright.Forward(right_speed*0.7)
-                leftMid = line_leftMid.value()
-                rightMid = line_rightMid.value()
-
-        #Turning Logic
-        # if left == 1 and leftMid == 1 and rightMid == 1:
-        #     #Turn Left condition
-        #     turnLeft = True
-        #     while (left != 0 and leftMid != 0 and rightMid != 0):
-        #         left = line_left.value()
-        #         leftMid = line_leftMid.value()
-        #         rightMid = line_rightMid.value()
-
-        # elif right == 1 and leftMid == 1 and rightMid == 1:
-        #     #Turn Right condition
-        #     turnRight = True
-        #     while (right != 0 and leftMid != 0 and rightMid != 0):
-        #         right = line_right.value()
-        #         leftMid = line_leftMid.value()
-        #         rightMid = line_rightMid.value()
-            
+            motorleft.Forward(left_speed)
+            motorright.Forward(right_speed * turn_speed_factor)
 
 
 
-
-
-# MAIN FUNCTION
 if __name__ == "__main__":
     test_line()
+
+# The robot moves forward while following the line until all three sensors
+# (both middle sensors and one outer sensor) detect the line. This triggers
+# turn_90(), which first lets the robot continue forward until both middle
+# sensors lose contact with the line. The motors then stop for 0.5 seconds,
+# after which the robot pivots left or right until a middle sensor detects the
+# new line. The turn loop ends, and the main line-correction algorithm resumes.
