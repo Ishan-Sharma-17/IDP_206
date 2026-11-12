@@ -1,10 +1,10 @@
 from machine import Pin, PWM
 from utime import sleep
 
-line_left = Pin(10, Pin.IN) #Left-most line sensor
+line_left = Pin(11, Pin.IN) #Left-most line sensor
 line_leftMid = Pin(8, Pin.IN) #Left middle line sensor
-line_right= Pin(11, Pin.IN) #Right-most line sensor 
-line_rightMid = Pin(7, Pin.IN) #Right middle line sensor
+line_right= Pin(10, Pin.IN) #Right-most line sensor 
+line_rightMid = Pin(7, Pin.IN) #Right middle  line sensor
 
 class Motor:
     def __init__(self, dirPin, PWMPin):
@@ -32,17 +32,17 @@ class Motor:
         else:
             self.Forward(-speed)
 
+motorleft = Motor(dirPin=4, PWMPin=5)
+motorright = Motor(dirPin=7, PWMPin=6)
 
 def turn_90(motorleft, motorright, turn_left, speed=70):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
     # Keep moving forward until both middle sensors lose the line
-    while line_leftMid.value() == 1 or line_rightMid.value() == 1:
-        motorleft.Forward(95)
-        motorright.Forward(100)
-        sleep(0.01)
+    motorleft.Forward(95)
+    motorright.Forward(100)
 
-    sleep(1)  # Stop after the robot has passed the edge
+    sleep(0.5)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
@@ -53,11 +53,11 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     while line_leftMid.value() == 0 and line_rightMid.value() == 0:
         # Pivot toward the turn
         if turn_left:
-            motorleft.drive(-speed)
-            motorright.drive(speed)
+            motorleft.Reverse(speed)
+            motorright.Forward(speed)
         else:
-            motorleft.drive(speed)
-            motorright.drive(-speed)
+            motorleft.Forward(speed)
+            motorright.Reverse(speed)
 
     # Stop the motors
     motorleft.off()
@@ -65,12 +65,10 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
 
 
 def test_line():
-    motorleft = Motor(dirPin=0, PWMPin=1)
-    motorright = Motor(dirPin=3, PWMPin=2)
 
-    left_speed = 95
-    right_speed = 100
-    turn_speed_factor = 0.7
+    left_speed = 80
+    right_speed = 80
+    turn_speed_factor = 0.9
 
     sleep(1)
 
@@ -81,12 +79,10 @@ def test_line():
         rightMid = line_rightMid.value()
 
         # An outer sensor plus both middle sensors indicates a 90-degree turn.
+        if right == 1:
+            turn_90(motorleft, motorright, turn_left=False)
         if left == 1:
             turn_90(motorleft, motorright, turn_left=True)
-            continue
-        elif right == 1:
-            turn_90(motorleft, motorright, turn_left=False)
-            continue
 
         # Line correction using only the two middle sensors.
         if leftMid == 1 and rightMid == 1:

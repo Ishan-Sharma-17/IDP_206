@@ -1,27 +1,6 @@
 from machine import Pin, PWM
 from utime import sleep
 
-
-
-
-def test_motor():
-    motorleft = Motor(dirPin=0, PWMPin=1)  # Motor 3 is controlled from Motor Driv2 #1, which is on GP4/5
-    motorright = Motor(dirPin=3, PWMPin=2)
-
-    while True:
-        print("Forward")
-        motorleft.Forward()
-        motorright.Forward()
-        sleep(3)
-        break
-
-
-
-
-if __name__ == "__main__":
-    test_motor()
-
-
 class Motor:
     def __init__(self, dirPin, PWMPin):
         self.mDir = Pin(dirPin, Pin.OUT)  # set motor direction pin
@@ -39,3 +18,32 @@ class Motor:
     def Reverse(self, speed=30):
         self.mDir.value(1)
         self.pwm.duty_u16(int(65535 * speed / 100))
+
+    def drive(self, speed):
+        """Drive at a speed from -100 to 100; positive moves the robot forward."""
+        speed = max(-100, min(100, speed))
+        if speed >= 0:
+            self.Reverse(speed)
+        else:
+            self.Forward(-speed)
+
+
+
+def test_motor():
+    motorleft = Motor(dirPin=4, PWMPin=5)
+    motorright = Motor(dirPin=7, PWMPin=6)  
+
+    while True:
+        print("Forward")
+        motorleft.Forward(80)
+        motorright.Forward(80)
+        sleep(3)
+        break
+
+
+
+
+if __name__ == "__main__":
+    test_motor()
+
+
