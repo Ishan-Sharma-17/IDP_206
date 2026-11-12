@@ -37,11 +37,8 @@ class Motor:
 def turn_90(motorleft, motorright, turn_left, speed=70):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
-    # Keep moving forward until both middle sensors lose the line
-    while line_leftMid.value() == 1 or line_rightMid.value() == 1:
-        motorleft.Forward(95)
-        motorright.Forward(100)
-        sleep(0.01)
+    motorleft.Forward(95)
+    motorright.Forward(100)
 
     sleep(1)  # Stop after the robot has passed the edge
 
@@ -63,7 +60,6 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     # Stop the motors
     motorleft.off()
     motorright.off()
-
 
 def test_line():
     motorleft = Motor(dirPin=0, PWMPin=1)
@@ -129,10 +125,13 @@ def get_somewhere(source, dest):
         while heading != route[progress][1]:
             if ((heading - route[progress][1]) % 4) == 1:
                 turn_90(motorleft, motorright, turn_left=True)
+                heading = (heading - 1) % 4
             elif ((heading - route[progress][1]) % 4) == -1:
                 turn_90(motorleft, motorright, turn_left=True)
+                heading = (heading + 1) % 4
             else:
-                continue # we need a 180 turn feature here
+                turn_90(motorleft, motorright, turn_left=True)
+                heading = (heading + 2) % 4
 
         # wait until you hit a left or right trigger, this means you are at a junction
         while ((not left) and (not right)):
