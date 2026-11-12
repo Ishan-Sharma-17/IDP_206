@@ -42,7 +42,7 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     motorleft.Forward(80)
     motorright.Forward(80)
 
-    sleep(0.4)  # Stop after the robot has passed the edge
+    sleep(0.6)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
@@ -50,7 +50,7 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     sleep(0.5)
 
     # Keep pivoting until either middle sensor finds the new line
-    while line_leftMid.value() == 0 and line_rightMid.value() == 0:
+    while (line_leftMid.value() == 0 and not turn_left) or (line_rightMid.value() == 0 and turn_left):
         # Pivot toward the turn
         if turn_left:
             motorleft.Reverse(speed)
