@@ -37,10 +37,10 @@ class Motor:
 def turn_90(motorleft, motorright, turn_left, speed=70):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
-    motorleft.Forward(95)
-    motorright.Forward(100)
+    motorleft.Forward(80)
+    motorright.Forward(80)
 
-    sleep(1)  # Stop after the robot has passed the edge
+    sleep(0.4)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
