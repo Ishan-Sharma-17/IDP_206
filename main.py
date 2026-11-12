@@ -2,9 +2,9 @@ from machine import Pin, PWM
 from utime import sleep
 
 line_left = Pin(11, Pin.IN) #Left-most line sensor
-line_leftMid = Pin(8, Pin.IN) #Left middle line sensor
-line_right= Pin(10, Pin.IN) #Right-most line sensor 
-line_rightMid = Pin(7, Pin.IN) #Right middle  line sensor
+line_leftMid = Pin(14, Pin.IN) #Left middle line sensor
+line_right= Pin(9, Pin.IN) #Right-most line sensor 
+line_rightMid = Pin(8, Pin.IN) #Right middle  line sensor
 
 class Motor:
     def __init__(self, dirPin, PWMPin):
@@ -39,10 +39,10 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
     # Keep moving forward until both middle sensors lose the line
-    motorleft.Forward(95)
-    motorright.Forward(100)
+    motorleft.Forward(80)
+    motorright.Forward(80)
 
-    sleep(0.5)  # Stop after the robot has passed the edge
+    sleep(0.4)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
@@ -94,6 +94,8 @@ def test_line():
         elif leftMid == 0 and rightMid == 1:
             motorleft.Forward(left_speed)
             motorright.Forward(right_speed * turn_speed_factor)
+
+        sleep(0.01)
 
 
 
