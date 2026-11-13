@@ -178,12 +178,21 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     motorleft.Forward(80)
     motorright.Forward(80)
 
-    sleep(0.6)  # Stop after the robot has passed the edge
+    sleep(0.7)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
     motorright.off()
     sleep(0.5)
+
+    if turn_left:
+        motorleft.Reverse(speed)
+        motorright.Forward(speed)
+    else:
+        motorleft.Forward(speed)
+        motorright.Reverse(speed)
+    
+    sleep(0.75)
 
     # ensure crossroads do not mess up by immediately detecting left and right mid sensors
     while (line_leftMid.value() or line_rightMid.value()):
@@ -243,13 +252,14 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
     motorleft.off()
     motorright.off()
 
+#Not used
 def test_line():
     motorleft = Motor(dirPin=4, PWMPin=5)
     motorright = Motor(dirPin=7, PWMPin=6)
 
     left_speed = 80
     right_speed = 80
-    turn_speed_factor = 0.9
+    turn_speed_factor = 0.6
 
     sleep(1)
 
@@ -290,7 +300,7 @@ def get_somewhere(source, dest, heading_initial):
 
     left_speed = 80
     right_speed = 80
-    turn_speed_factor = 0.9
+    turn_speed_factor = 0.8
     
     # create graph, this is a test ideally this should be passed
     # find_path returns two lists: the nodes along the route, and the heading to travel from each node to the next
@@ -372,7 +382,7 @@ def get_somewhere(source, dest, heading_initial):
         motorright.Forward(0)
 
         sleep(2)
-        
+
         motorleft.Reverse(50)
         motorright.Reverse(50)
         sleep(1)
@@ -404,3 +414,5 @@ if __name__ == "__main__":
 # sensors lose contact with the line. The motors then stop for 0.5 seconds,
 # after which the robot pivots left or right until a middle sensor detects the
 # new line. The turn loop ends, and the main line-correction algorithm resumes.
+
+#Robot needs to have its mass balanced for reliable functioning.
