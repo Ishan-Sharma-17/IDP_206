@@ -2,7 +2,7 @@ from machine import Pin, PWM
 from utime import sleep
 
 line_left = Pin(11, Pin.IN) #Left-most line sensor
-line_leftMid = Pin(14, Pin.IN) #Left middle line sensor
+line_leftMid = Pin(10, Pin.IN) #Left middle line sensor
 line_right= Pin(9, Pin.IN) #Right-most line sensor 
 line_rightMid = Pin(8, Pin.IN) #Right middle  line sensor
 
