@@ -2,7 +2,7 @@
 
 Each red dot is a node. Edges are (start, destination, heading) where heading is
 the direction travelled from start to destination:
-    1 = North, 2 = East, 3 = South, 4 = West
+    0 = North, 1 = East, 2 = South, 3 = West
 
 Naming note: the map labels two different dots "S1" and two "S2" (the start box
 corners and the right-hand column junctions for loading areas 3/4). The right-hand
@@ -12,7 +12,7 @@ column ones are renamed here to BS1 / BS2 to keep node names unique.
 from collections import deque
 
 def create_graph():
-    NORTH, EAST, SOUTH, WEST = 1, 2, 3, 4
+    NORTH, EAST, SOUTH, WEST = 0, 1, 2, 3
     OPPOSITE = {NORTH: SOUTH, SOUTH: NORTH, EAST: WEST, WEST: EAST}
 
     # One direction of each physical line; the reverse is generated automatically.
@@ -116,7 +116,7 @@ def find_path(graph, source, dest):
         return [source], []
 
     parent = {source: None}
-    q = deque([source])
+    q = deque([source], len(graph))  # MicroPython requires maxlen; the queue never holds more than every node
 
     while q:
         node = q.popleft()
