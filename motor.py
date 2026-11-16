@@ -1,5 +1,5 @@
 from machine import Pin, PWM
-from utime import sleep
+
 
 class Motor:
     def __init__(self, dirPin, PWMPin):
@@ -26,24 +26,3 @@ class Motor:
             self.Reverse(speed)
         else:
             self.Forward(-speed)
-
-
-
-def test_motor():
-    motorleft = Motor(dirPin=4, PWMPin=5)
-    motorright = Motor(dirPin=7, PWMPin=6)  
-
-    while True:
-        print("Forward")
-        motorleft.Forward(80)
-        motorright.Forward(80)
-        sleep(3)
-        break
-
-
-
-
-if __name__ == "__main__":
-    test_motor()
-
-

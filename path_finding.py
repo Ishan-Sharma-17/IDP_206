@@ -82,8 +82,8 @@ def create_graph():
 
         # ---- Bottom corridor (left -> right) ----
         ("AC", "SA", EAST),
-        ("SA", "S", EAST),
-        ("S", "SB", EAST),
+        ("SA", "S0", EAST),
+        ("S0", "SB", EAST),
         ("SB", "BC", EAST),
 
         # ---- Start / finish box ----
@@ -94,7 +94,7 @@ def create_graph():
         ("S3", "SB", SOUTH),
         ("SB", "S4", SOUTH),
         ("S1", "S4", EAST),
-        ("SC", "S", SOUTH),
+        ("SC", "S0", SOUTH),
     ]
 
     # Full edge list including 'going backwards'
@@ -136,17 +136,3 @@ def find_path(graph, source, dest):
             q.append(next_node)
 
     return None
-
-def main():
-    GRAPH = create_graph()
-    turn = 0
-    right_turn, left_turn = False, False
-
-    while True:
-        if (right_turn):
-            turn = (turn + 1) % 4
-        elif (left_turn):
-            turn = (turn - 1) % 4
-
-if __name__ == "__main__":
-    main()
