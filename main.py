@@ -194,13 +194,18 @@ def get_somewhere(source, dest, heading_initial):
         motorleft.Forward(0)
         motorright.Forward(0)
 
-    return heading
+    if (dest == "SL2"): return heading, "BS2"
+    elif (dest == "SL1"): return heading, "BS1"
+    elif (dest == "NL2"): return heading, "N2"
+    elif (dest == "NL1"): return heading, "N1"
+
+    return heading, dest
 
 def main():
-    heading = get_somewhere("S0", "B5L", heading_initial=0)
+    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
     sleep(2)
-    heading = get_somewhere("B5L", "SL2", heading_initial=heading)
-    heading = get_somewhere("BS2", "S0", heading_initial=heading)
+    heading, dest = get_somewhere(dest, "SL2", heading_initial=heading)
+    heading, dest = get_somewhere(dest, "S0", heading_initial=heading)
 
 if __name__ == "__main__":
     sleep(20)
