@@ -1,8 +1,9 @@
-from machine import Pin, PWM
+from machine import Pin, PWM, ADC
 from utime import sleep_ms
 from path_finding import create_graph, find_path
 from motor import Motor
 from button import ToggleButton
+from led import LED
 
 line_left = Pin(11, Pin.IN) #Left-most line sensor
 line_leftMid = Pin(10, Pin.IN) #Left middle line sensor
@@ -13,6 +14,12 @@ motorleft = Motor(dirPin=4, PWMPin=5)
 motorright = Motor(dirPin=7, PWMPin=6)
 
 start_button = ToggleButton(22, on_change=Motor.set_enabled, active_low=True)
+
+# yellow_LED = LED(12, 1000, "Yellow", start_button)
+# red_LED = LED(14, 1000, "Red", start_button)
+# green_LED = LED(16, 1000, "Green", start_button)
+
+#hall_sensor = ADC(Pin(27)) #TODO: CHANGE THIS PIN NUMBER
 
 #Sensor Functions
 def get_line_vals():
@@ -32,9 +39,26 @@ def wait(seconds):
         if start_button.on:
             remaining_ms -= 10
 
-def wait_for_start():
+def wait_for_start():    
     while not start_button.on:
         sleep_ms(10)
+
+# def detect_box():
+#     hall_reading = hall_sensor.read_u16() - 40000
+#     if (hall_reading > 5000):
+#         red_LED.on()
+#         next_dest = "NL1"
+#         grab_box()
+#     elif (hall_reading < -5000):
+#         green_LED.on()
+#         next_dest = "SL1"
+#         grab_box()
+#     else:
+#         next_dest="" #TODO
+#     return next_dest
+
+# def grab_box():
+#     pass
 
 #Navigation Functions
 def turn_90(motorleft, motorright, turn_left, speed=70):
@@ -121,6 +145,7 @@ def get_somewhere(source, dest, heading_initial):
     left_speed = 80
     right_speed = 80
     turn_speed_factor = 0.8
+    next_dest = ""
     
     # create graph, this is a test ideally this should be passed
     # find_path returns two lists: the nodes along the route, and the heading to travel from each node to the next
@@ -190,6 +215,7 @@ def get_somewhere(source, dest, heading_initial):
     motorright.Forward(0)
 
     if dest[-1] == "L":
+        #next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
         wait(0.5)
@@ -211,13 +237,15 @@ def get_somewhere(source, dest, heading_initial):
         
         motorleft.Forward(0)
         motorright.Forward(0)
+    
+    
+    
+    if (dest == "SL2"): next_dest = "BS2"
+    elif (dest == "SL1"): next_dest = "BS1"
+    elif (dest == "NL2"): next_dest = "N2"
+    elif (dest == "NL1"): next_dest = "N1"
 
-    if (dest == "SL2"): return heading, "BS2"
-    elif (dest == "SL1"): return heading, "BS1"
-    elif (dest == "NL2"): return heading, "N2"
-    elif (dest == "NL1"): return heading, "N1"
-
-    return heading, dest
+    return heading, next_dest
 
 def main():
     heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
@@ -229,5 +257,6 @@ if __name__ == "__main__":
     wait_for_start()  # boots in the off state; first press starts the run
     main()
     # Run finished: return to the off state
+    print("Done")
     start_button.on = False
     Motor.set_enabled(False)
