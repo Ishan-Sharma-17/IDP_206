@@ -16,9 +16,9 @@ motorright = Motor(dirPin=7, PWMPin=6)
 start_button = ToggleButton(22, on_change=Motor.set_enabled, active_low=True)
 
 #TODO: Verify these pin numbers for LED
-yellow_LED = LED(12, 1000, "Yellow", start_button)
-red_LED = LED(14, 1000, "Red", start_button)
-green_LED = LED(16, 1000, "Green", start_button)
+yellow_LED = LED(12, 400, "Yellow", start_button)
+red_LED = LED(14, 400, "Red", start_button)
+green_LED = LED(16, 400, "Green", start_button)
 
 hall_sensor = ADC(Pin(28))
 
@@ -47,11 +47,11 @@ def wait_for_start():
 def detect_box():
     hall_reading = hall_sensor.read_u16() - 40000
     if (hall_reading > 5000):
-        red_LED.on()
+        #red_LED.on()
         next_dest = "NL1"
         grab_box()
     elif (hall_reading < -5000):
-        green_LED.on()
+        #green_LED.on()
         next_dest = "SL1"
         grab_box()
     else:
