@@ -216,7 +216,7 @@ def get_somewhere(source, dest, heading_initial):
     motorright.Forward(0)
 
     if dest[-1] == "L":
-        next_dest = detect_box()
+        #next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
         wait(0.5)
@@ -245,14 +245,23 @@ def get_somewhere(source, dest, heading_initial):
     elif (dest == "SL1"): next_dest = "BS1"
     elif (dest == "NL2"): next_dest = "N2"
     elif (dest == "NL1"): next_dest = "N1"
+    else: next_dest = curr_node
 
     return heading, next_dest
 
+def search_rack(heading, curr, level="L", side="B"):
+    order = ["6", "4", "2", "5", "3", "1"]
+    for num in order:
+        next = side + num + level
+        heading, curr = get_somewhere(curr, next, heading)
+        if curr[1] == "L":
+            return 1
+    get_somewhere(curr, "S0", heading)
+    return 0
+
 def main():
-    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
-    wait(2)
-    heading, dest = get_somewhere(dest, "SL2", heading_initial=heading)
-    heading, dest = get_somewhere(dest, "S0", heading_initial=heading)
+    #heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
+    search_rack(0, "S0", "L", "B")
 
 if __name__ == "__main__":
     wait_for_start()  # boots in the off state; first press starts the run
