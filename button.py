@@ -26,7 +26,6 @@ class ToggleButton:
         return self._pin.value() == (0 if self._active_low else 1)
 
     def _poll(self, _timer):
-        print("test 2")
         pressed = self._read()
         if pressed == self._stable_pressed:
             self._count = 0  # bounce or no change: reset the stability counter

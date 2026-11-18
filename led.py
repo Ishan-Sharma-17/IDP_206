@@ -8,7 +8,7 @@ class LED:
         self._colour = colour
         self._button = button
 
-    def _flash(self):
+    def _flash(self, _timer):
         if self._colour == "Yellow":
             if (self._button.on):
                 self._pin.toggle()

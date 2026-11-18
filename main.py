@@ -15,11 +15,12 @@ motorright = Motor(dirPin=7, PWMPin=6)
 
 start_button = ToggleButton(22, on_change=Motor.set_enabled, active_low=True)
 
-# yellow_LED = LED(12, 1000, "Yellow", start_button)
-# red_LED = LED(14, 1000, "Red", start_button)
-# green_LED = LED(16, 1000, "Green", start_button)
+#TODO: Verify these pin numbers for LED
+yellow_LED = LED(12, 1000, "Yellow", start_button)
+red_LED = LED(14, 1000, "Red", start_button)
+green_LED = LED(16, 1000, "Green", start_button)
 
-#hall_sensor = ADC(Pin(27)) #TODO: CHANGE THIS PIN NUMBER
+hall_sensor = ADC(Pin(28))
 
 #Sensor Functions
 def get_line_vals():
@@ -43,22 +44,22 @@ def wait_for_start():
     while not start_button.on:
         sleep_ms(10)
 
-# def detect_box():
-#     hall_reading = hall_sensor.read_u16() - 40000
-#     if (hall_reading > 5000):
-#         red_LED.on()
-#         next_dest = "NL1"
-#         grab_box()
-#     elif (hall_reading < -5000):
-#         green_LED.on()
-#         next_dest = "SL1"
-#         grab_box()
-#     else:
-#         next_dest="" #TODO
-#     return next_dest
+def detect_box():
+    hall_reading = hall_sensor.read_u16() - 40000
+    if (hall_reading > 5000):
+        red_LED.on()
+        next_dest = "NL1"
+        grab_box()
+    elif (hall_reading < -5000):
+        green_LED.on()
+        next_dest = "SL1"
+        grab_box()
+    else:
+        next_dest="" #TODO
+    return next_dest
 
-# def grab_box():
-#     pass
+def grab_box():
+    pass
 
 #Navigation Functions
 def turn_90(motorleft, motorright, turn_left, speed=70):
@@ -215,7 +216,7 @@ def get_somewhere(source, dest, heading_initial):
     motorright.Forward(0)
 
     if dest[-1] == "L":
-        #next_dest = detect_box()
+        next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
         wait(0.5)
@@ -257,6 +258,5 @@ if __name__ == "__main__":
     wait_for_start()  # boots in the off state; first press starts the run
     main()
     # Run finished: return to the off state
-    print("Done")
     start_button.on = False
     Motor.set_enabled(False)
