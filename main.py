@@ -4,6 +4,7 @@ from path_finding import create_graph, find_path
 from motor import Motor
 from button import ToggleButton
 from led import LED
+from servo import Servo
 
 line_left = Pin(11, Pin.IN) #Left-most line sensor
 line_leftMid = Pin(10, Pin.IN) #Left middle line sensor
@@ -21,6 +22,20 @@ red_LED = LED(14, 400, "Red", start_button)
 green_LED = LED(16, 400, "Green", start_button)
 
 hall_sensor = ADC(Pin(28))
+
+servo_vertical = Servo(Pin(15)) #For vertical movement
+servo_horizontal = Servo(Pin(13)) #For grabbing box
+
+#TODO: Configure these values
+GRAB_MIN = 0
+GRAB_MAX = 270
+
+VERT_MIN = 0
+VERT_MAX = 15
+
+RIGHT_MOTOR_SPEED = 78
+LEFT_MOTOR_SPEED = 80
+TURN_SPEED_FACTOR = 0.8
 
 #Sensor Functions
 def get_line_vals():
@@ -59,14 +74,23 @@ def detect_box():
     return next_dest
 
 def grab_box():
-    pass
+    servo_horizontal.set_angle(GRAB_MAX)
+    wait(1)
+    servo_vertical.set_angle(VERT_MAX)
+    wait(1)
+
+def drop_box():
+    servo_vertical.set_angle(VERT_MIN)
+    wait(1)
+    servo_horizontal.set_angle(GRAB_MIN)
+    wait(1)
 
 #Navigation Functions
 def turn_90(motorleft, motorright, turn_left, speed=70):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
-    motorleft.Forward(80)
-    motorright.Forward(80)
+    motorleft.Forward(LEFT_MOTOR_SPEED)
+    motorright.Forward(RIGHT_MOTOR_SPEED)
 
     wait(0.7)  # Stop after the robot has passed the edge
 
@@ -82,7 +106,7 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
         motorleft.Forward(speed)
         motorright.Reverse(speed)
     
-    wait(0.75)
+    wait(0.25)
 
     # ensure crossroads do not mess up by immediately detecting left and right mid sensors
     while (line_leftMid.value() or line_rightMid.value()):
@@ -143,9 +167,6 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
     motorright.off()
 
 def get_somewhere(source, dest, heading_initial):
-    left_speed = 80
-    right_speed = 80
-    turn_speed_factor = 0.8
     next_dest = ""
     
     # create graph, this is a test ideally this should be passed
@@ -161,13 +182,13 @@ def get_somewhere(source, dest, heading_initial):
         # turn until facing the correct direction
         while heading != headings[progress]:
             if ((heading - headings[progress]) % 4) == 1:
-                if (prev_180 and curr_node[-2] != "1"):
+                if (prev_180 and curr_node[-2] != "1"): #TODO: Check this change, previously it was curr_node[-2]
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=True)
                 heading = (heading - 1) % 4
             elif ((heading - headings[progress]) % 4) == 3:
-                if (prev_180 and curr_node[-2] != "1"):
+                if (prev_180 and curr_node[-2] != "1"): #TODO: Check this change, previously it was curr_node[-2]
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=False)
@@ -195,14 +216,14 @@ def get_somewhere(source, dest, heading_initial):
 
             # Line correction using only the two middle sensors.
             if leftMid == 1 and rightMid == 1:
-                motorleft.Forward(left_speed)
-                motorright.Forward(right_speed)
+                motorleft.Forward(LEFT_MOTOR_SPEED)
+                motorright.Forward(RIGHT_MOTOR_SPEED)
             elif leftMid == 1 and rightMid == 0:
-                motorleft.Forward(left_speed * turn_speed_factor)
-                motorright.Forward(right_speed)
+                motorleft.Forward(LEFT_MOTOR_SPEED * TURN_SPEED_FACTOR)
+                motorright.Forward(RIGHT_MOTOR_SPEED)
             elif leftMid == 0 and rightMid == 1:
-                motorleft.Forward(left_speed)
-                motorright.Forward(right_speed * turn_speed_factor)
+                motorleft.Forward(LEFT_MOTOR_SPEED)
+                motorright.Forward(RIGHT_MOTOR_SPEED * TURN_SPEED_FACTOR)
 
         # reached destination, chill for a bit, update current node
         progress += 1
@@ -210,7 +231,7 @@ def get_somewhere(source, dest, heading_initial):
 
         # ensures no overshoot if it needs to turn
         if ((curr_node != dest) and (headings[progress] == heading)):
-            wait(0.5)
+            wait(0.5) #TODO this wait() might be too long
 
     motorleft.Forward(0)
     motorright.Forward(0)
@@ -260,8 +281,11 @@ def search_rack(heading, curr, level="L", side="B"):
     return 0
 
 def main():
-    #heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
-    search_rack(0, "S0", "L", "B")
+    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
+    heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
+    # grab_box()
+    # drop_box()
+    #search_rack(0, "S0", "L", "B")
 
 if __name__ == "__main__":
     wait_for_start()  # boots in the off state; first press starts the run

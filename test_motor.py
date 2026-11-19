@@ -35,7 +35,7 @@ def test_motor():
     while True:
         print("Forward")
         motorleft.Forward(80)
-        motorright.Forward(80)
+        motorright.Forward(78)
         sleep(3)
         break
 
