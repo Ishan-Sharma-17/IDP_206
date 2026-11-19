@@ -92,7 +92,7 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
     motorleft.Forward(LEFT_MOTOR_SPEED)
     motorright.Forward(RIGHT_MOTOR_SPEED)
 
-    wait(0.7)  # Stop after the robot has passed the edge
+    wait(0.60)  # Stop after the robot has passed the edge
 
     # Stop after the robot has passed the edge
     motorleft.off()
@@ -141,7 +141,7 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
     motorleft.Forward(speed)
     motorright.Reverse(speed)
 
-    wait(1.5)
+    wait(2.0)
 
     # ensure crossroads do not mess up by immediately detecting left and right mid sensors
     while (line_leftMid.value() or line_rightMid.value()):
@@ -229,9 +229,7 @@ def get_somewhere(source, dest, heading_initial):
         progress += 1
         curr_node = nodes[progress]
 
-        # ensures no overshoot if it needs to turn
-        if ((curr_node != dest) and (headings[progress] == heading)):
-            wait(0.5) #TODO this wait() might be too long
+
 
     motorleft.Forward(0)
     motorright.Forward(0)
@@ -240,7 +238,7 @@ def get_somewhere(source, dest, heading_initial):
         #next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
-        wait(0.5)
+        wait(2)
         motorleft.Forward(0)
         motorright.Forward(0)
 
@@ -281,8 +279,9 @@ def search_rack(heading, curr, level="L", side="B"):
     return 0
 
 def main():
-    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
-    heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
+    heading, dest = get_somewhere("S0", "A2L", heading_initial=0)
+    heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
+    #heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
     # grab_box()
     # drop_box()
     #search_rack(0, "S0", "L", "B")
