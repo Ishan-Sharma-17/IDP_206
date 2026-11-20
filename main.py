@@ -23,19 +23,19 @@ green_LED = LED(16, 400, "Green", start_button)
 
 hall_sensor = ADC(Pin(28))
 
-servo_vertical = Servo(Pin(15)) #For vertical movement
-servo_horizontal = Servo(Pin(13)) #For grabbing box
+servo_vertical = Servo(Pin(13)) #For vertical movement
+servo_horizontal = Servo(Pin(15)) #For grabbing box
 
 #TODO: Configure these values
-GRAB_MIN = 0
-GRAB_MAX = 270
+GRAB_MIN = 10
+GRAB_MAX = 50
 
 VERT_MIN = 0
-VERT_MAX = 15
+VERT_MAX = 10
 
 RIGHT_MOTOR_SPEED = 78
 LEFT_MOTOR_SPEED = 80
-TURN_SPEED_FACTOR = 0.8
+TURN_SPEED_FACTOR = 0.7
 
 #Sensor Functions
 def get_line_vals():
@@ -75,15 +75,18 @@ def detect_box():
 
 def grab_box():
     servo_horizontal.set_angle(GRAB_MAX)
-    wait(1)
+    wait(0.5)
     servo_vertical.set_angle(VERT_MAX)
-    wait(1)
+    wait(0.5)
 
 def drop_box():
     servo_vertical.set_angle(VERT_MIN)
-    wait(1)
+    wait(0.5)
     servo_horizontal.set_angle(GRAB_MIN)
-    wait(1)
+    wait(0.5)
+def initialize_servos():
+    servo_horizontal.set_angle(GRAB_MAX)
+    servo_vertical.set_angle(VERT_MIN)
 
 #Navigation Functions
 def turn_90(motorleft, motorright, turn_left, speed=70):
@@ -229,6 +232,9 @@ def get_somewhere(source, dest, heading_initial):
         progress += 1
         curr_node = nodes[progress]
 
+        if ((curr_node != dest) and (headings[progress] == heading)):
+            wait(0.3) #TODO this wait() might be too long
+
 
 
     motorleft.Forward(0)
@@ -279,8 +285,10 @@ def search_rack(heading, curr, level="L", side="B"):
     return 0
 
 def main():
-    heading, dest = get_somewhere("S0", "A2L", heading_initial=0)
+    heading, dest = get_somewhere("S0", "B2L", heading_initial=0)
+    grab_box()
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
+    drop_box()
     #heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
     # grab_box()
     # drop_box()
