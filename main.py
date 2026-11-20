@@ -27,11 +27,11 @@ servo_vertical = Servo(Pin(13)) #For vertical movement
 servo_horizontal = Servo(Pin(15)) #For grabbing box
 
 #TODO: Configure these values
-GRAB_MIN = 10
-GRAB_MAX = 50
+GRAB_MIN = 15
+GRAB_MAX = 250
 
 VERT_MIN = 0
-VERT_MAX = 10
+VERT_MAX = 5
 
 RIGHT_MOTOR_SPEED = 78
 LEFT_MOTOR_SPEED = 80
@@ -74,18 +74,18 @@ def detect_box():
     return next_dest
 
 def grab_box():
-    servo_horizontal.set_angle(GRAB_MAX)
-    wait(0.5)
+    servo_horizontal.set_angle(GRAB_MIN)
+    wait(1)
     servo_vertical.set_angle(VERT_MAX)
-    wait(0.5)
 
 def drop_box():
     servo_vertical.set_angle(VERT_MIN)
     wait(0.5)
-    servo_horizontal.set_angle(GRAB_MIN)
+    servo_horizontal.set_angle(GRAB_MAX)
     wait(0.5)
 def initialize_servos():
     servo_horizontal.set_angle(GRAB_MAX)
+    wait(1)
     servo_vertical.set_angle(VERT_MIN)
 
 #Navigation Functions
@@ -171,7 +171,34 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
 
 def get_somewhere(source, dest, heading_initial):
     next_dest = ""
-    
+
+    # Starting from a rack node (e.g. "B2L"): back out of it before navigating
+    if source[-1] == "L":
+        #next_dest = detect_box()
+        motorleft.Reverse(50)
+        motorright.Reverse(50)
+        wait(2)
+        motorleft.Forward(0)
+        motorright.Forward(0)
+
+    # Starting from a drop zone (e.g. "SL1"): reverse until an outer sensor finds the line,
+    # then navigate from the junction we've backed onto
+    elif source[1] == "L":
+        motorleft.Reverse(50)
+        motorright.Reverse(50)
+        wait(1)
+        while (line_left.value() != 1 and line_right.value() != 1):
+            motorleft.Reverse(50)
+            motorright.Reverse(50)
+
+        motorleft.Forward(0)
+        motorright.Forward(0)
+
+        if (source == "SL2"): source = "BS2"
+        elif (source == "SL1"): source = "BS1"
+        elif (source == "NL2"): source = "N2"
+        elif (source == "NL1"): source = "N1"
+
     # create graph, this is a test ideally this should be passed
     # find_path returns two lists: the nodes along the route, and the heading to travel from each node to the next
     GRAPH = create_graph()
@@ -233,44 +260,15 @@ def get_somewhere(source, dest, heading_initial):
         curr_node = nodes[progress]
 
         if ((curr_node != dest) and (headings[progress] == heading)):
-            wait(0.3) #TODO this wait() might be too long
+            wait(0.3) #TODO this wait() might be too long / short
 
 
 
     motorleft.Forward(0)
     motorright.Forward(0)
 
-    if dest[-1] == "L":
-        #next_dest = detect_box()
-        motorleft.Reverse(50)
-        motorright.Reverse(50)
-        wait(2)
-        motorleft.Forward(0)
-        motorright.Forward(0)
-
-    elif dest[1] == "L":
-        motorleft.Forward(0)
-        motorright.Forward(0)
-
-        wait(2)
-
-        motorleft.Reverse(50)
-        motorright.Reverse(50)
-        wait(1)
-        while (line_left.value() != 1 and line_right.value() != 1):
-            motorleft.Reverse(50)
-            motorright.Reverse(50)
-        
-        motorleft.Forward(0)
-        motorright.Forward(0)
-    
-    
-    
-    if (dest == "SL2"): next_dest = "BS2"
-    elif (dest == "SL1"): next_dest = "BS1"
-    elif (dest == "NL2"): next_dest = "N2"
-    elif (dest == "NL1"): next_dest = "N1"
-    else: next_dest = curr_node
+    # Stop at the destination; any backing out happens at the start of the next call
+    next_dest = curr_node
 
     return heading, next_dest
 
@@ -285,10 +283,12 @@ def search_rack(heading, curr, level="L", side="B"):
     return 0
 
 def main():
+    initialize_servos()
     heading, dest = get_somewhere("S0", "B2L", heading_initial=0)
     grab_box()
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
     drop_box()
+    heading, dest = get_somewhere(dest, "S0", heading_initial=heading)
     #heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
     # grab_box()
     # drop_box()
