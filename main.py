@@ -212,13 +212,13 @@ def get_somewhere(source, dest, heading_initial):
         # turn until facing the correct direction
         while heading != headings[progress]:
             if ((heading - headings[progress]) % 4) == 1:
-                if (prev_180 and curr_node[-2] != "1"): #TODO: Check this change, previously it was curr_node[-2]
+                if (prev_180 and nodes[0] not in ("A1L", "B1L")): #TODO: Check this change, previously it was curr_node[-2]
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=True)
                 heading = (heading - 1) % 4
             elif ((heading - headings[progress]) % 4) == 3:
-                if (prev_180 and curr_node[-2] != "1"): #TODO: Check this change, previously it was curr_node[-2]
+                if (prev_180 and nodes[0] not in ("A1L", "B1L")): #TODO: Check this change, previously it was curr_node[-2]
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=False)
@@ -284,7 +284,7 @@ def search_rack(heading, curr, level="L", side="B"):
 
 def main():
     initialize_servos()
-    heading, dest = get_somewhere("S0", "B2L", heading_initial=0)
+    heading, dest = get_somewhere("S0", "B1L", heading_initial=0)
     grab_box()
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
     drop_box()
