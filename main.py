@@ -28,7 +28,7 @@ servo_horizontal = Servo(Pin(15)) #For grabbing box
 
 #TODO: Configure these values
 GRAB_MIN = 20
-GRAB_MAX = 250
+GRAB_MAX = 180
 
 VERT_MIN = 0
 VERT_MAX = 3
@@ -109,16 +109,16 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
         motorleft.Forward(speed)
         motorright.Reverse(speed)
     
-    wait(0.25)
+    wait(0.9) # Turn for that long, then check if the middle sensors have reacquired the line
 
     # ensure crossroads do not mess up by immediately detecting left and right mid sensors
-    while (line_leftMid.value() or line_rightMid.value()):
-        if turn_left:
-            motorleft.Reverse(speed)
-            motorright.Forward(speed)
-        else:
-            motorleft.Forward(speed)
-            motorright.Reverse(speed)
+    # while (line_leftMid.value() or line_rightMid.value()):
+    #     if turn_left:
+    #         motorleft.Reverse(speed)
+    #         motorright.Forward(speed)
+    #     else:
+    #         motorleft.Forward(speed)
+    #         motorright.Reverse(speed)
 
     # Keep pivoting until either middle sensor finds the new line
     while (line_leftMid.value() == 0 and not turn_left) or (line_rightMid.value() == 0 and turn_left):
@@ -173,11 +173,11 @@ def get_somewhere(source, dest, heading_initial):
     next_dest = ""
 
     # Starting from a rack node (e.g. "B2L"): back out of it before navigating
-    if source[-1] == "L":
+    if source[-1] == "L" or source[-1] == "U":
         #next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
-        wait(2)
+        wait(1.2)
         motorleft.Forward(0)
         motorright.Forward(0)
 
@@ -284,7 +284,7 @@ def search_rack(heading, curr, level="L", side="B"):
 
 def main():
     initialize_servos()
-    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
+    heading, dest = get_somewhere("S0", "A5U", heading_initial=0)
     grab_box()
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
     drop_box()
