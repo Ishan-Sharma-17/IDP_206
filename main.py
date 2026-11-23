@@ -27,11 +27,11 @@ servo_vertical = Servo(Pin(13)) #For vertical movement
 servo_horizontal = Servo(Pin(15)) #For grabbing box
 
 #TODO: Configure these values
-GRAB_MIN = 15
+GRAB_MIN = 20
 GRAB_MAX = 250
 
 VERT_MIN = 0
-VERT_MAX = 5
+VERT_MAX = 3
 
 RIGHT_MOTOR_SPEED = 78
 LEFT_MOTOR_SPEED = 80
@@ -144,7 +144,7 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
     motorleft.Forward(speed)
     motorright.Reverse(speed)
 
-    wait(2.0)
+    wait(1.7)
 
     # ensure crossroads do not mess up by immediately detecting left and right mid sensors
     while (line_leftMid.value() or line_rightMid.value()):
@@ -284,7 +284,7 @@ def search_rack(heading, curr, level="L", side="B"):
 
 def main():
     initialize_servos()
-    heading, dest = get_somewhere("S0", "B1L", heading_initial=0)
+    heading, dest = get_somewhere("S0", "B5L", heading_initial=0)
     grab_box()
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
     drop_box()
