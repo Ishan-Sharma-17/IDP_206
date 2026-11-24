@@ -87,6 +87,7 @@ def create_graph():
         ("SB", "BC", EAST),
 
         # ---- Start / finish box ----
+        ("SC", "S0", SOUTH),
         ("S2", "SC", EAST),
         ("SC", "S3", EAST),
         ("S2", "SA", SOUTH),
@@ -94,7 +95,6 @@ def create_graph():
         ("S3", "SB", SOUTH),
         ("SB", "S4", SOUTH),
         ("S1", "S4", EAST),
-        ("SC", "S0", SOUTH),
     ]
 
     # Full edge list including 'going backwards'

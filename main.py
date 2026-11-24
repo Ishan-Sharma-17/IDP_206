@@ -31,7 +31,8 @@ GRAB_MIN = 20
 GRAB_MAX = 180
 
 VERT_MIN = 0
-VERT_MAX = 3
+VERT_UPPER = 10  # lift when grabbing from the upper level
+VERT_LOWER = 3   # lift when grabbing from the lower level
 
 RIGHT_MOTOR_SPEED = 78
 LEFT_MOTOR_SPEED = 80
@@ -73,10 +74,20 @@ def detect_box():
         next_dest="" #TODO
     return next_dest
 
-def grab_box():
+def grab_box(level="L"): #Default level is lower level, "U" = upper level
+    # creep forward a little past the dead end so the box is inside the gripper
+    motorleft.Forward(50)
+    motorright.Forward(50)
+    wait(0.8)  #TODO: tune - how long to creep forward before grabbing
+    motorleft.off()
+    motorright.off()
+
     servo_horizontal.set_angle(GRAB_MIN)
     wait(1)
-    servo_vertical.set_angle(VERT_MAX)
+    if level == "U":
+        servo_vertical.set_angle(VERT_UPPER)
+    else:
+        servo_vertical.set_angle(VERT_LOWER)
 
 def drop_box():
     servo_vertical.set_angle(VERT_MIN)
@@ -110,15 +121,6 @@ def turn_90(motorleft, motorright, turn_left, speed=70):
         motorright.Reverse(speed)
     
     wait(0.9) # Turn for that long, then check if the middle sensors have reacquired the line
-
-    # ensure crossroads do not mess up by immediately detecting left and right mid sensors
-    # while (line_leftMid.value() or line_rightMid.value()):
-    #     if turn_left:
-    #         motorleft.Reverse(speed)
-    #         motorright.Forward(speed)
-    #     else:
-    #         motorleft.Forward(speed)
-    #         motorright.Reverse(speed)
 
     # Keep pivoting until either middle sensor finds the new line
     while (line_leftMid.value() == 0 and not turn_left) or (line_rightMid.value() == 0 and turn_left):
@@ -177,7 +179,7 @@ def get_somewhere(source, dest, heading_initial):
         #next_dest = detect_box()
         motorleft.Reverse(50)
         motorright.Reverse(50)
-        wait(1.2)
+        wait(1.5)  # 1.2 + 0.3 to undo the creep forward in grab_box()
         motorleft.Forward(0)
         motorright.Forward(0)
 
@@ -212,13 +214,13 @@ def get_somewhere(source, dest, heading_initial):
         # turn until facing the correct direction
         while heading != headings[progress]:
             if ((heading - headings[progress]) % 4) == 1:
-                if (prev_180 and nodes[0] not in ("A1L", "B1L")): #TODO: Check this change, previously it was curr_node[-2]
+                if (prev_180 and nodes[0] not in ("A1L", "B1L", "A1U", "B1U")):
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=True)
                 heading = (heading - 1) % 4
             elif ((heading - headings[progress]) % 4) == 3:
-                if (prev_180 and nodes[0] not in ("A1L", "B1L")): #TODO: Check this change, previously it was curr_node[-2]
+                if (prev_180 and nodes[0] not in ("A1L", "B1L", "A1U", "B1U")):
                     progress += 1
                     prev_180 = False
                 turn_90(motorleft, motorright, turn_left=False)
@@ -262,8 +264,6 @@ def get_somewhere(source, dest, heading_initial):
         if ((curr_node != dest) and (headings[progress] == heading)):
             wait(0.3) #TODO this wait() might be too long / short
 
-
-
     motorleft.Forward(0)
     motorright.Forward(0)
 
@@ -284,15 +284,11 @@ def search_rack(heading, curr, level="L", side="B"):
 
 def main():
     initialize_servos()
-    heading, dest = get_somewhere("S0", "A5U", heading_initial=0)
-    grab_box()
+    heading, dest = get_somewhere("S0", "A1U", heading_initial=0)
+    grab_box(dest[-1])  # "U" = upper level, "L" = lower level
     heading, dest = get_somewhere(dest, "SL1", heading_initial=heading)
     drop_box()
     heading, dest = get_somewhere(dest, "S0", heading_initial=heading)
-    #heading,dest = get_somewhere(dest, "SL2", heading_initial=heading)
-    # grab_box()
-    # drop_box()
-    #search_rack(0, "S0", "L", "B")
 
 if __name__ == "__main__":
     wait_for_start()  # boots in the off state; first press starts the run
