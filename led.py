@@ -15,3 +15,9 @@ class LED:
             else:
                 self._pin.off()
 
+    def on(self):
+        self._pin.on()
+
+    def off(self):
+        self._pin.off()
+
