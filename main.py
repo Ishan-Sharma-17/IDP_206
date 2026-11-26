@@ -23,6 +23,7 @@ red_LED = LED(16, 400, "Red", start_button)
 green_LED = LED(14, 400, "Green", start_button)
 
 hall_sensor = ADC(Pin(28))
+ir_sensor = Pin(26, Pin.IN)
 
 servo_vertical = Servo(Pin(13)) #For vertical movement
 servo_horizontal = Servo(Pin(15)) #For grabbing box
@@ -38,18 +39,18 @@ INITIAL_VERT_MIN = 5
 VERT_UPPER = INITIAL_VERT_MIN + 10  # lift when grabbing from the upper level
 VERT_LOWER = INITIAL_VERT_MIN + 3   # lift when grabbing from the lower level
 
-RIGHT_MOTOR_SPEED = 78
-LEFT_MOTOR_SPEED = 80
-TURN_SPEED_FACTOR = 0.7
+RIGHT_MOTOR_SPEED = 98
+LEFT_MOTOR_SPEED = 100
+LINE_CORRECTION_FACTOR = 0.6
 
 # Slowing down on the final leg into a dead end (racks and drop zones)
-DEAD_END_SLOWDOWN_MS = 1800   # drive at full speed for this long, then slow down
+DEAD_END_SLOWDOWN_MS = 1400   # drive at full speed for this long, then slow down
 DEAD_END_SPEED_FACTOR = 0.7   # fraction of normal speed once slowed down
 
-TURN_APPROACH_TIME = {"S0": 0.55, "C1": 0.7, "C2": 0.7, "C3": 0.7, "C4": 0.7, "C5": 0.7, "C6": 0.7, "AC": 0.4, "BC": 0.4}
-DEFAULT_TURN_APPROACH_TIME = 0.6
-SENSOR_DEAD_TIME = {"C1": 0.9, "C2": 0.9, "C3": 0.9, "C4": 0.9, "C5": 0.9, "C6": 0.9}
-DEFAULT_SENSOR_DEAD_TIME = 0.7
+TURN_APPROACH_TIME = {"S0": 0.45, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4}
+DEFAULT_TURN_APPROACH_TIME = 0.45
+SENSOR_DEAD_TIME = {"C1": 0.55, "C2": 0.55, "C3": 0.55, "C4": 0.55, "C5": 0.55, "C6": 0.55}
+DEFAULT_SENSOR_DEAD_TIME = 0.5
 BAY_OCCUPIED = {"NL1": 0, "NL2": 0, "SL1": 0, "SL2":0}
 
 #Sensor Functions
@@ -59,20 +60,6 @@ def get_line_vals():
     leftMid = line_leftMid.value()
     rightMid = line_rightMid.value()
     return (left, right, leftMid, rightMid)
-
-#Time functions
-def wait(seconds):
-    """Like sleep(), but the clock is frozen while the robot is stopped,
-    so a timed move carries on for its remaining time after a restart."""
-    remaining_ms = int(seconds * 1000)
-    while remaining_ms > 0:
-        sleep_ms(10)
-        if start_button.on:
-            remaining_ms -= 10
-
-def wait_for_start():    
-    while not start_button.on:
-        sleep_ms(10)
 
 def detect_box(level):
     # Average a fixed number of readings so a single noisy spike can't decide the colour
@@ -103,6 +90,29 @@ def detect_box(level):
             BAY_OCCUPIED["SL2"] = 1
         grab_box(level)
     return next_dest
+
+def wait_for_ir():
+    motorright.Forward(0)
+    motorleft.Forward(0)
+    while ir_sensor.value() != 0:
+        pass
+    motorright.Forward(RIGHT_MOTOR_SPEED)
+    motorleft.Forward(LEFT_MOTOR_SPEED)
+
+#Time functions
+def wait(seconds):
+    """Like sleep(), but the clock is frozen while the robot is stopped,
+    so a timed move carries on for its remaining time after a restart."""
+    remaining_ms = int(seconds * 1000)
+    while remaining_ms > 0:
+        sleep_ms(10)
+        if start_button.on:
+            remaining_ms -= 10
+
+def wait_for_start():    
+    while not start_button.on:
+        sleep_ms(10)
+
 
 def grab_box(level="L"): #Default level is lower level, "U" = upper level
     # creep forward a little past the dead end so the box is inside the gripper
@@ -136,7 +146,7 @@ def initialize_servos():
     servo_vertical.set_angle(VERT_MIN)
 
 #Navigation Functions
-def turn_90(motorleft, motorright, turn_left, node=None, speed=70):
+def turn_90(motorleft, motorright, turn_left, node=None, speed=100):
     """Pivot until the middle sensors lose and then reacquire the line."""
 
     motorleft.Forward(LEFT_MOTOR_SPEED)
@@ -147,7 +157,7 @@ def turn_90(motorleft, motorright, turn_left, node=None, speed=70):
     # Stop after the robot has passed the edge
     motorleft.off()
     motorright.off()
-    wait(0.5)
+    wait(0.1) # Just in case
 
     if turn_left:
         motorleft.Reverse(speed)
@@ -181,7 +191,7 @@ def is_second_line_turn(nodes, progress):
         return False
     return nodes[progress] in SECOND_LINE_TURN_NODES and nodes[progress + 1] in SECOND_LINE_TURN_NODES
 
-def turn_90_second_line(motorleft, motorright, turn_left, node=None, speed=70):
+def turn_90_second_line(motorleft, motorright, turn_left, node=None, speed=100):
     """Like turn_90, but ignores the first line the leading middle sensor crosses
     and stops on the second one. For junctions where the pivot sweeps over an
     extra line before reaching the one we want (e.g. on the upper level)."""
@@ -194,7 +204,7 @@ def turn_90_second_line(motorleft, motorright, turn_left, node=None, speed=70):
     # Stop after the robot has passed the edge
     motorleft.off()
     motorright.off()
-    wait(0.5)
+    wait(0.1) # Just in case
 
     if turn_left:
         motorleft.Reverse(speed)
@@ -203,7 +213,7 @@ def turn_90_second_line(motorleft, motorright, turn_left, node=None, speed=70):
         motorleft.Forward(speed)
         motorright.Reverse(speed)
 
-    wait(0.3)  # Short blind turn to get off the line we started on
+    wait(0.2) # Short blind turn to get off the line we started on
 
     # The middle sensor on the side we're turning towards meets each new line first
     leading_sensor = line_rightMid if turn_left else line_leftMid
@@ -222,7 +232,7 @@ def turn_90_second_line(motorleft, motorright, turn_left, node=None, speed=70):
     motorleft.off()
     motorright.off()
 
-def turn_180(motorleft, motorright, turn_left, speed=70):
+def turn_180(motorleft, motorright, turn_left, speed=90):
     """Pivot until the middle sensors lose and then reacquire the line."""
     # Stop after the robot has passed the edge
     motorleft.off()
@@ -231,11 +241,11 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
     if not turn_left:
         motorleft.Forward(speed)
         motorright.Reverse(speed)
-        wait(1.7)
+        wait(1.4)
     else:
         motorright.Forward(speed)
         motorleft.Reverse(speed)
-        wait(2.2)
+        wait(1.5)
 
     
 
@@ -249,7 +259,7 @@ def turn_180(motorleft, motorright, turn_left, speed=70):
             motorright.Reverse(speed)
 
     # Keep pivoting until either middle sensor finds the new line
-    while (line_leftMid.value() == 0 and not turn_left) or (line_rightMid.value() == 0 and turn_left):
+    while (line_rightMid.value() == 0 and not turn_left) or (line_leftMid.value() == 0 and turn_left):
         # Pivot toward the turn
         if turn_left:
             motorleft.Reverse(speed)
@@ -267,24 +277,24 @@ def get_somewhere(source, dest, heading_initial):
 
     # Starting from a rack node (e.g. "B2L" or "B2U"): back out of it before navigating
     if source[-1] == "L" or source[-1] == "U":
-        motorleft.Reverse(48)
-        motorright.Reverse(40)
+        motorleft.Reverse(LEFT_MOTOR_SPEED)
+        motorright.Reverse(RIGHT_MOTOR_SPEED)
         if holding_box:
-            wait(1.8)  # 1.2 + 0.3 to undo the creep forward in grab_box()
+            wait(0.6)  # 1.2 + 0.3 to undo the creep forward in grab_box()
         else:
-            wait(1.2)
+            wait(0.4)
         motorleft.Forward(0)
         motorright.Forward(0)
 
     # Starting from a drop zone (e.g. "SL1"): reverse until an outer sensor finds the line,
     # then navigate from the junction we've backed onto
     elif source[1] == "L":
-        motorleft.Reverse(LEFT_MOTOR_SPEED/2)
-        motorright.Reverse(RIGHT_MOTOR_SPEED/2)
-        wait(1)
+        motorleft.Reverse(LEFT_MOTOR_SPEED)
+        motorright.Reverse(RIGHT_MOTOR_SPEED)
+        wait(0.5)
         while (line_left.value() != 1 and line_right.value() != 1):
-            motorleft.Reverse(LEFT_MOTOR_SPEED/2)
-            motorright.Reverse(RIGHT_MOTOR_SPEED/2)
+            motorleft.Reverse(LEFT_MOTOR_SPEED)
+            motorright.Reverse(RIGHT_MOTOR_SPEED)
 
         motorleft.Forward(0)
         motorright.Forward(0)
@@ -332,6 +342,8 @@ def get_somewhere(source, dest, heading_initial):
                     turn_180(motorleft, motorright, turn_left=False)
                 heading = (heading + 2) % 4
 
+        if (curr_node == "S0" and nodes[progress + 1] == "SC"):
+            wait_for_ir()
         # a dead end has only one neighbour; only then treat losing the line as arriving,
         # so drifting off the line elsewhere doesn't count as a junction
         next_is_dead_end = len(GRAPH[nodes[progress + 1]]) == 1
@@ -376,11 +388,11 @@ def get_somewhere(source, dest, heading_initial):
                 motorleft.Forward(left_speed)
                 motorright.Forward(right_speed)
             elif leftMid == 1 and rightMid == 0:
-                motorleft.Forward(left_speed * TURN_SPEED_FACTOR)
+                motorleft.Forward(left_speed * LINE_CORRECTION_FACTOR)
                 motorright.Forward(right_speed)
             elif leftMid == 0 and rightMid == 1:
                 motorleft.Forward(left_speed)
-                motorright.Forward(right_speed * TURN_SPEED_FACTOR)
+                motorright.Forward(right_speed * LINE_CORRECTION_FACTOR)
 
         # reached destination, chill for a bit, update current node
         progress += 1
@@ -398,7 +410,7 @@ def get_somewhere(source, dest, heading_initial):
     return heading, next_dest
 
 def search_rack(heading, curr, level, side):
-    order = ["6", "4", "2", "5", "3", "1"]
+    order = ["2", "4", "6", "3", "5", "1"]
     for num in order:
         next = side + num + level
         heading, curr = get_somewhere(curr, next, heading)
@@ -412,13 +424,13 @@ def search_rack(heading, curr, level, side):
 
 def main():
     initialize_servos()
-
-    success, heading, curr = search_rack(0, "S0", "L", "B")
+    success, heading, curr = search_rack(0, "S0", "U", "B")
     initialize_servos()
     success, heading, curr = search_rack(heading, curr, "L", "A")
     initialize_servos()
     success, heading, curr = search_rack(heading, curr, "U", "B")
     initialize_servos()
+    success, heading, curr = search_rack(heading, curr, "U", "A")
     get_somewhere(curr, "S0", heading)
     motorleft.Forward(80)
     motorright.Forward(80)
