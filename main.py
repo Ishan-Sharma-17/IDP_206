@@ -53,6 +53,13 @@ SENSOR_DEAD_TIME = {"C1": 0.55, "C2": 0.55, "C3": 0.55, "C4": 0.55, "C5": 0.55, 
 DEFAULT_SENSOR_DEAD_TIME = 0.5
 BAY_OCCUPIED = {"NL1": 0, "NL2": 0, "SL1": 0, "SL2":0}
 
+# Zigzag rack search (new_search_rack). All of these need tuning on the real track.
+ZIGZAG_REVERSE_TIME = {"U": 0.5, "L": 0.7}  # how long to back out of an empty rack ("U" spurs are shorter)
+TURN_45_TIME = 0.3             # pivot time in turn_45 for roughly 45 degrees
+ZIGZAG_APPROACH_TIME = 0.5     # keep driving after first touching the next line so the wheels end up on it
+ZIGZAG_TURN_SPEED = 100
+ZIGZAG_SLOWDOWN_MS = 300       # time on the new line at full speed before slowing down for the dead end
+
 #Sensor Functions
 def get_line_vals():
     left = line_left.value()
@@ -422,16 +429,158 @@ def search_rack(heading, curr, level, side):
     heading, curr = get_somewhere(curr, "S0", heading) #TODO: Do we really need this?
     return 0, heading, curr
 
+def turn_45(motorleft, motorright, turn_left, speed=ZIGZAG_TURN_SPEED):
+    """Pivot on the spot by roughly 45 degrees (timed, no line sensing)."""
+    if turn_left:
+        motorleft.Reverse(speed)
+        motorright.Forward(speed)
+    else:
+        motorleft.Forward(speed)
+        motorright.Reverse(speed)
+
+    wait(TURN_45_TIME)
+
+    # Stop the motors
+    motorleft.off()
+    motorright.off()
+    wait(0.1) # Just in case
+
+def turn_onto_line(motorleft, motorright, turn_left, speed=ZIGZAG_TURN_SPEED):
+    """Pivot until lined up with a line we've just crossed at an angle."""
+
+    # Get the middle sensors off any part of the line we're sitting on at an angle
+    while (line_leftMid.value() == 1 or line_rightMid.value() == 1):
+        if turn_left:
+            motorleft.Reverse(speed)
+            motorright.Forward(speed)
+        else:
+            motorleft.Forward(speed)
+            motorright.Reverse(speed)
+
+    # Keep pivoting until the middle sensor finds the line (same sensors as turn_90)
+    while (line_leftMid.value() == 0 and not turn_left) or (line_rightMid.value() == 0 and turn_left):
+        if turn_left:
+            motorleft.Reverse(speed)
+            motorright.Forward(speed)
+        else:
+            motorleft.Forward(speed)
+            motorright.Reverse(speed)
+
+    # Stop the motors
+    motorleft.off()
+    motorright.off()
+
+def follow_line_to_dead_end(slowdown_ms):
+    """Line-follow until both middle sensors lose the line (the end of a rack spur),
+    slowing down after slowdown_ms of driving. Same correction as get_somewhere."""
+    seen_line = False
+    speed_scale = 1.0
+    driven_ms = 0
+    last_tick = time.ticks_ms()
+
+    while True:
+        left, right, leftMid, rightMid = get_line_vals()
+        if leftMid == 1 or rightMid == 1:
+            seen_line = True
+        elif seen_line:
+            break  # line ran out: we're at the dead end
+
+        now = time.ticks_ms()
+        if start_button.on:
+            driven_ms += time.ticks_diff(now, last_tick)
+        last_tick = now
+        if driven_ms >= slowdown_ms:
+            speed_scale = DEAD_END_SPEED_FACTOR
+
+        left_speed = LEFT_MOTOR_SPEED * speed_scale
+        right_speed = RIGHT_MOTOR_SPEED * speed_scale
+
+        if leftMid == 1 and rightMid == 1:
+            motorleft.Forward(left_speed)
+            motorright.Forward(right_speed)
+        elif leftMid == 1 and rightMid == 0:
+            motorleft.Forward(left_speed * LINE_CORRECTION_FACTOR)
+            motorright.Forward(right_speed)
+        elif leftMid == 0 and rightMid == 1:
+            motorleft.Forward(left_speed)
+            motorright.Forward(right_speed * LINE_CORRECTION_FACTOR)
+        else:
+            # Not on the line yet (only just finished turning): creep straight
+            motorleft.Forward(left_speed)
+            motorright.Forward(right_speed)
+
+    motorleft.off()
+    motorright.off()
+
+def zigzag_to_next_rack(heading, level):
+    """From the dead end of an empty rack, cut diagonally over to the next rack
+    line (one row further north) and follow it into that rack's dead end.
+    Skips the centre/outer column junctions entirely. The robot finishes facing
+    the same way it started (East or West), so heading doesn't change."""
+    # Facing East (B upper / A lower) the next rack is on our left;
+    # facing West (A upper / B lower) it is on our right.
+    turn_left = (heading == 1)
+
+    # 1. Back out of the rack along the current line
+    motorleft.Reverse(LEFT_MOTOR_SPEED)
+    motorright.Reverse(RIGHT_MOTOR_SPEED)
+    wait(ZIGZAG_REVERSE_TIME[level])
+    motorleft.off()
+    motorright.off()
+    wait(0.1)
+
+    # 2. Turn 45 degrees towards the next rack's line
+    turn_45(motorleft, motorright, turn_left)
+
+    # 3. Drive straight until a sensor finds the next line. Only count it once every
+    #    sensor has been off the line, so the line we just left isn't counted.
+    motorleft.Forward(LEFT_MOTOR_SPEED)
+    motorright.Forward(RIGHT_MOTOR_SPEED)
+    armed = False
+    while True:
+        left, right, leftMid, rightMid = get_line_vals()
+        if left == 0 and right == 0 and leftMid == 0 and rightMid == 0:
+            armed = True
+        elif armed:
+            break
+    wait(ZIGZAG_APPROACH_TIME)  # carry on so the wheels sit roughly on the new line
+    motorleft.off()
+    motorright.off()
+    wait(0.1)
+
+    # 4. Pivot back the other way until lined up with the new line
+    turn_onto_line(motorleft, motorright, not turn_left)
+
+    # 5. Follow the new line into the rack
+    follow_line_to_dead_end(ZIGZAG_SLOWDOWN_MS)
+
+def new_search_rack(heading, curr, level, side):
+    """Search racks side+1+level up to side+6+level in order (e.g. B1U, B2U ... B6U).
+    Drives to rack 1 with get_somewhere, then zigzags straight between neighbouring
+    racks instead of going back through the junctions. Once a box is found it
+    delivers it with the normal get_somewhere route.
+    Returns (success, heading, curr) like search_rack."""
+    heading, curr = get_somewhere(curr, side + "1" + level, heading)
+
+    for num in range(1, 7):
+        if num > 1:
+            zigzag_to_next_rack(heading, level)
+            curr = side + str(num) + level  # keep the BFS position in sync
+
+        next_dest = detect_box(level)
+        if next_dest != "":
+            heading, curr = get_somewhere(curr, next_dest, heading)
+            drop_box()
+            return 1, heading, curr  # Success
+
+    heading, curr = get_somewhere(curr, "S0", heading)
+    return 0, heading, curr
+
 def main():
     initialize_servos()
-    success, heading, curr = search_rack(0, "S0", "U", "B")
-    initialize_servos()
-    success, heading, curr = search_rack(heading, curr, "L", "A")
-    initialize_servos()
-    success, heading, curr = search_rack(heading, curr, "U", "B")
-    initialize_servos()
-    success, heading, curr = search_rack(heading, curr, "U", "A")
+    success, heading, curr = new_search_rack(0, "S0", "L", "A")
     get_somewhere(curr, "S0", heading)
+
     motorleft.Forward(80)
     motorright.Forward(80)
     wait(0.2)
