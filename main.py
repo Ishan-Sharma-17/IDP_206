@@ -493,9 +493,7 @@ def step_to_next_rack(heading, level, next_num):
     back out, blind 90 turn towards the next row, blind drive forward,
     90 turn back onto the next row's line, then follow it into the rack.
     The robot finishes facing the same way it started (East or West)."""
-    # Facing East (B upper / A lower) the next rack is on our left;
-    # facing West (A upper / B lower) it is on our right.
-    turn_left = (heading == 1)
+    turn_left = (heading == 1) # True if heading is East, False if West
 
     # 1. Back out of the rack along the current line
     motorleft.Reverse(LEFT_MOTOR_SPEED)
@@ -509,7 +507,7 @@ def step_to_next_rack(heading, level, next_num):
     #    so there's nothing to stop on.
     turn_90_blind(motorleft, motorright, turn_left)
 
-    # 3 + 4. Drive forward blind (the turn functions' approach drive, TURN_APPROACH_TIME["RACK_STEP"])
+    # 3 + 4. Drive forward blind
     #    and turn back to face the rack. Sweeping round, the sensors cross the row
     #    above first, so skip it and stop on the second line. Row 6 has no row above,
     #    so there the first line is the one we want.
