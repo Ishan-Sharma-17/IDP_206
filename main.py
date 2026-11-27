@@ -558,28 +558,6 @@ def main():
     yellow_LED._timer.deinit()
     yellow_LED.off()
 
-    # Single-run test:
-    # heading, dest = get_somewhere("S0", "B1L", heading_initial=0)
-    # next_dest = detect_box(dest[-1])
-    # heading, dest = get_somewhere(dest, next_dest, heading_initial=heading)
-    # drop_box()
-       
-    # heading, dest = get_somewhere(dest, "B2L", heading_initial=heading)
-    # next_dest = detect_box(dest[-1])
-    # heading, dest = get_somewhere(dest, next_dest, heading_initial=heading)
-    # drop_box()
-
-    # heading, dest = get_somewhere(dest, "B3L", heading_initial=heading)
-    # next_dest = detect_box(dest[-1])
-    # if next_dest == "":
-    #     next_dest = "S0"
-    # heading, dest = get_somewhere(dest, next_dest, heading_initial=heading)
-    
-    # drop_box()
-
-    
-    
-
 if __name__ == "__main__":
     red_LED.off()
     green_LED.off()
