@@ -31,7 +31,7 @@ servo_horizontal = Servo(Pin(15)) #For grabbing box
 holding_box = False
 
 #TODO: Configure these values
-GRAB_MIN = 24
+GRAB_MIN = 26
 GRAB_MAX = 180
 
 VERT_MIN = 0
@@ -46,6 +46,10 @@ LINE_CORRECTION_FACTOR = 0.6
 # Slowing down on the final leg into a dead end (racks and drop zones)
 DEAD_END_SLOWDOWN_MS = 1400   # drive at full speed for this long, then slow down
 DEAD_END_SPEED_FACTOR = 0.7   # fraction of normal speed once slowed down
+
+# After driving straight through a junction, ignore junction sensing for this long
+# (line following keeps running) so the same junction isn't detected twice
+STRAIGHT_THROUGH_GUARD_MS = 300
 
 TURN_APPROACH_TIME = {"S0": 0.45, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4}
 DEFAULT_TURN_APPROACH_TIME = 0.45
@@ -241,11 +245,11 @@ def turn_180(motorleft, motorright, turn_left, speed=90):
     if not turn_left:
         motorleft.Forward(speed)
         motorright.Reverse(speed)
-        wait(1.4)
+        wait(1.2)
     else:
         motorright.Forward(speed)
         motorleft.Reverse(speed)
-        wait(1.5)
+        wait(1.4)
 
     
 
@@ -280,7 +284,7 @@ def get_somewhere(source, dest, heading_initial):
         motorleft.Reverse(LEFT_MOTOR_SPEED)
         motorright.Reverse(RIGHT_MOTOR_SPEED)
         if holding_box:
-            wait(0.6)  # 1.2 + 0.3 to undo the creep forward in grab_box()
+            wait(0.4)
         else:
             wait(0.4)
         motorleft.Forward(0)
@@ -312,24 +316,29 @@ def get_somewhere(source, dest, heading_initial):
     progress = 0
     curr_node = nodes[progress]
     prev_180 = False
+    guard_ms = 0  # see STRAIGHT_THROUGH_GUARD_MS
 
     while (curr_node != dest):
         # turn until facing the correct direction
         while heading != headings[progress]:
             if ((heading - headings[progress]) % 4) == 1:
+                # Decide on the second-line turn at the node we're actually turning at,
+                # before the prev_180 skip moves progress on (otherwise C2 -> C1 checks C1 -> SC)
+                second_line = is_second_line_turn(nodes, progress)
                 if (prev_180 and nodes[0] not in ("A1L", "B1L", "A1U", "B1U")):
                     progress += 1
                     prev_180 = False
-                if is_second_line_turn(nodes, progress):
+                if second_line:
                     turn_90_second_line(motorleft, motorright, turn_left=True, node=nodes[progress])
                 else:
                     turn_90(motorleft, motorright, turn_left=True, node=nodes[progress])
                 heading = (heading - 1) % 4
             elif ((heading - headings[progress]) % 4) == 3:
+                second_line = is_second_line_turn(nodes, progress)  # see comment above
                 if (prev_180 and nodes[0] not in ("A1L", "B1L", "A1U", "B1U")):
                     progress += 1
                     prev_180 = False
-                if is_second_line_turn(nodes, progress):
+                if second_line:
                     turn_90_second_line(motorleft, motorright, turn_left=False, node=nodes[progress])
                 else:
                     turn_90(motorleft, motorright, turn_left=False, node=nodes[progress])
@@ -367,18 +376,28 @@ def get_somewhere(source, dest, heading_initial):
         # wait until you hit a left or right trigger, this means you are at a junction
         while True:
             left, right, leftMid, rightMid = get_line_vals()
-            if not left and not right:
-                armed = True
-            if (armed and (left or right)) or (next_is_dead_end and not leftMid and not rightMid):
-                break
 
-            if next_is_dead_end:
-                now = time.ticks_ms()
-                if start_button.on:
-                    driven_ms += time.ticks_diff(now, last_tick)
-                last_tick = now
-                if driven_ms >= slowdown_ms:
-                    speed_scale = DEAD_END_SPEED_FACTOR
+            # Time only counts while the robot is running, like wait()
+            now = time.ticks_ms()
+            elapsed_ms = 0
+            if start_button.on:
+                elapsed_ms = time.ticks_diff(now, last_tick)
+            last_tick = now
+
+            if guard_ms > 0:
+                # Just went straight through a junction: keep line following but ignore
+                # the sensors for junction detection so it isn't counted twice
+                guard_ms -= elapsed_ms
+            else:
+                if not left and not right:
+                    armed = True
+                if (armed and (left or right)) or (next_is_dead_end and not leftMid and not rightMid):
+                    break
+
+                if next_is_dead_end:
+                    driven_ms += elapsed_ms
+                    if driven_ms >= slowdown_ms:
+                        speed_scale = DEAD_END_SPEED_FACTOR
 
             left_speed = LEFT_MOTOR_SPEED * speed_scale
             right_speed = RIGHT_MOTOR_SPEED * speed_scale
@@ -394,12 +413,15 @@ def get_somewhere(source, dest, heading_initial):
                 motorleft.Forward(left_speed)
                 motorright.Forward(right_speed * LINE_CORRECTION_FACTOR)
 
-        # reached destination, chill for a bit, update current node
+        # reached destination, update current node
         progress += 1
         curr_node = nodes[progress]
 
+        # Going straight through this junction: start the next leg with the guard timer
+        # instead of a blocking wait, so line following carries on over the junction
+        guard_ms = 0
         if ((curr_node != dest) and (headings[progress] == heading)):
-            wait(0.3) #TODO this wait() might be too long / short
+            guard_ms = STRAIGHT_THROUGH_GUARD_MS #TODO this might be too long / short
 
     motorleft.Forward(0)
     motorright.Forward(0)
@@ -426,11 +448,11 @@ def main():
     initialize_servos()
     success, heading, curr = search_rack(0, "S0", "U", "B")
     initialize_servos()
-    success, heading, curr = search_rack(heading, curr, "L", "A")
-    initialize_servos()
-    success, heading, curr = search_rack(heading, curr, "U", "B")
-    initialize_servos()
     success, heading, curr = search_rack(heading, curr, "U", "A")
+    initialize_servos()
+    success, heading, curr = search_rack(heading, curr, "L", "B")
+    initialize_servos()
+    success, heading, curr = search_rack(heading, curr, "L", "A")
     get_somewhere(curr, "S0", heading)
     motorleft.Forward(80)
     motorright.Forward(80)
@@ -473,3 +495,5 @@ if __name__ == "__main__":
     # Run finished: return to the off state
     start_button.on = False
     Motor.set_enabled(False)
+
+    #WORST CASE SCENARIO 5:55
