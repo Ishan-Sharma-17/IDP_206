@@ -51,16 +51,17 @@ DEAD_END_SPEED_FACTOR = 0.7   # fraction of normal speed once slowed down
 # (line following keeps running) so the same junction isn't detected twice
 STRAIGHT_THROUGH_GUARD_MS = 300
 
-TURN_APPROACH_TIME = {"S0": 0.45, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4,
-                      "RACK_STEP": 0.35}  # RACK_STEP = blind drive between rows in step_to_next_rack
+TURN_APPROACH_TIME = {"S0": 0.6, "S0_SOUTH": 0.45, "LOADING_NS": 0.6, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4,
+                      "RACK_STEP_LEFT": 0.45, "RACK_STEP_RIGHT": 0.5}  # blind drive between rows in step_to_next_rack, by blind turn direction
 DEFAULT_TURN_APPROACH_TIME = 0.45
 SENSOR_DEAD_TIME = {"C1": 0.55, "C2": 0.55, "C3": 0.55, "C4": 0.55, "C5": 0.55, "C6": 0.55}
 DEFAULT_SENSOR_DEAD_TIME = 0.5
 BAY_OCCUPIED = {"NL1": 0, "NL2": 0, "SL1": 0, "SL2":0}
 
 # Rack-to-rack stepping (new_search_rack). All of these need tuning on the real track.
-RACK_STEP_REVERSE_TIME = {"U": 0.5, "L": 0.7}  # how long to back out of an empty rack before turning
-TURN_90_BLIND_TIME = 0.6       # pivot time in turn_90_blind for roughly 90 degrees
+RACK_STEP_REVERSE_TIME = {"U": 1.10, "L": 1}  # how long to back out of an empty rack before turning
+TURN_90_BLIND_TIME_LEFT = 0.7   # pivot time in turn_90_blind for roughly 90 degrees, turning left
+TURN_90_BLIND_TIME_RIGHT = 0.6  # pivot time in turn_90_blind for roughly 90 degrees, turning right
 RACK_STEP_SLOWDOWN_MS = 300    # time on the new line at full speed before slowing down for the dead end
 
 #Sensor Functions
@@ -282,6 +283,16 @@ def turn_180(motorleft, motorright, turn_left, speed=90):
     motorleft.off()
     motorright.off()
 
+def approach_node(node, heading):
+    """Key for TURN_APPROACH_TIME when the approach time depends on the heading."""
+    if node == "S0" and heading == 2:
+        return "S0_SOUTH"  # arrived at S0 from SC
+    # Loading area junctions (map S1/S2 = BS1/BS2 here): 0.6 s when facing North or South,
+    # otherwise they use DEFAULT_TURN_APPROACH_TIME (0.45 s)
+    if node in ("BS1", "BS2", "N1", "N2") and (heading == 0 or heading == 2):
+        return "LOADING_NS"
+    return node
+
 def get_somewhere(source, dest, heading_initial):
     next_dest = ""
 
@@ -290,7 +301,7 @@ def get_somewhere(source, dest, heading_initial):
         motorleft.Reverse(LEFT_MOTOR_SPEED)
         motorright.Reverse(RIGHT_MOTOR_SPEED)
         if holding_box:
-            wait(0.4)
+            wait(0.48)  # back out a bit more when holding a box so it clears the rack
         else:
             wait(0.4)
         motorleft.Forward(0)
@@ -337,7 +348,7 @@ def get_somewhere(source, dest, heading_initial):
                 if second_line:
                     turn_90_second_line(motorleft, motorright, turn_left=True, node=nodes[progress])
                 else:
-                    turn_90(motorleft, motorright, turn_left=True, node=nodes[progress])
+                    turn_90(motorleft, motorright, turn_left=True, node=approach_node(nodes[progress], heading))
                 heading = (heading - 1) % 4
             elif ((heading - headings[progress]) % 4) == 3:
                 second_line = is_second_line_turn(nodes, progress)  # see comment above
@@ -347,7 +358,7 @@ def get_somewhere(source, dest, heading_initial):
                 if second_line:
                     turn_90_second_line(motorleft, motorright, turn_left=False, node=nodes[progress])
                 else:
-                    turn_90(motorleft, motorright, turn_left=False, node=nodes[progress])
+                    turn_90(motorleft, motorright, turn_left=False, node=approach_node(nodes[progress], heading))
                 heading = (heading + 1) % 4
             else:
                 prev_180 = True
@@ -379,6 +390,10 @@ def get_somewhere(source, dest, heading_initial):
         if nodes[progress + 1][-1] == "U":
             slowdown_ms -= 500
 
+        # Just passed SC coming from S0: 0.5 s after SC, drive blind straight for 0.5 s
+        after_sc = (curr_node == "SC" and progress > 0 and nodes[progress - 1] == "S0")
+        sc_ms = 0
+
         # wait until you hit a left or right trigger, this means you are at a junction
         while True:
             left, right, leftMid, rightMid = get_line_vals()
@@ -389,6 +404,7 @@ def get_somewhere(source, dest, heading_initial):
             if start_button.on:
                 elapsed_ms = time.ticks_diff(now, last_tick)
             last_tick = now
+            sc_ms += elapsed_ms
 
             if guard_ms > 0:
                 # Just went straight through a junction: keep line following but ignore
@@ -408,8 +424,11 @@ def get_somewhere(source, dest, heading_initial):
             left_speed = LEFT_MOTOR_SPEED * speed_scale
             right_speed = RIGHT_MOTOR_SPEED * speed_scale
 
+            if after_sc and 500 <= sc_ms < 1000:
+                motorleft.Forward(left_speed)
+                motorright.Forward(right_speed)
             # Line correction using only the two middle sensors.
-            if leftMid == 1 and rightMid == 1:
+            elif leftMid == 1 and rightMid == 1:
                 motorleft.Forward(left_speed)
                 motorright.Forward(right_speed)
             elif leftMid == 1 and rightMid == 0:
@@ -460,7 +479,10 @@ def turn_90_blind(motorleft, motorright, turn_left, speed=100):
         motorleft.Forward(speed)
         motorright.Reverse(speed)
 
-    wait(TURN_90_BLIND_TIME)
+    if turn_left:
+        wait(TURN_90_BLIND_TIME_LEFT)
+    else:
+        wait(TURN_90_BLIND_TIME_RIGHT)
 
     # Stop the motors
     motorleft.off()
@@ -529,14 +551,20 @@ def step_to_next_rack(heading, level, next_num):
     #    so there's nothing to stop on.
     turn_90_blind(motorleft, motorright, turn_left)
 
+    # Blind drive length depends on which way the blind turn went
+    if turn_left:
+        step_node = "RACK_STEP_LEFT"
+    else:
+        step_node = "RACK_STEP_RIGHT"
+
     # 3 + 4. Drive forward blind
     #    and turn back to face the rack. Sweeping round, the sensors cross the row
     #    above first, so skip it and stop on the second line. Row 6 has no row above,
     #    so there the first line is the one we want.
     if next_num < 6:
-        turn_90_second_line(motorleft, motorright, turn_left=not turn_left, node="RACK_STEP")
+        turn_90(motorleft, motorright, turn_left=not turn_left, node=step_node)
     else:
-        turn_90(motorleft, motorright, turn_left=not turn_left, node="RACK_STEP")
+        turn_90(motorleft, motorright, turn_left=not turn_left, node=step_node)
 
     # 5. Follow the new line into the rack
     follow_line_to_dead_end(RACK_STEP_SLOWDOWN_MS)
@@ -565,17 +593,15 @@ def new_search_rack(heading, curr, level, side):
 
 def main():
     initialize_servos()
-    # New search rack test: lower rack A only (A1L -> A6L)
     success, heading, curr = new_search_rack(0, "S0", "L", "A")
+    initialize_servos()
+    success, heading, curr = new_search_rack(heading, curr, "U", "B")
+    initialize_servos()
+    success, heading, curr = new_search_rack(heading, curr, "U", "A")
+    initialize_servos()
+    success, heading, curr = new_search_rack(heading, curr, "L", "B")
+    initialize_servos()
 
-    # Final V1 full run with the old search (swap in to run it):
-    # success, heading, curr = search_rack(0, "S0", "U", "B")
-    # initialize_servos()
-    # success, heading, curr = search_rack(heading, curr, "U", "A")
-    # initialize_servos()
-    # success, heading, curr = search_rack(heading, curr, "L", "B")
-    # initialize_servos()
-    # success, heading, curr = search_rack(heading, curr, "L", "A")
     get_somewhere(curr, "S0", heading)
 
     motorleft.Forward(80)
@@ -597,5 +623,3 @@ if __name__ == "__main__":
     # Run finished: return to the off state
     start_button.on = False
     Motor.set_enabled(False)
-
-    #WORST CASE SCENARIO 5:55
