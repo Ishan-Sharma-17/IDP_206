@@ -1,4 +1,4 @@
-from machine import Pin, PWM, ADC
+from machine import Pin, PWM, ADC, Timer
 from utime import sleep_ms
 from path_finding import create_graph, find_path
 from motor import Motor
@@ -34,9 +34,10 @@ GRAB_MIN = 26
 GRAB_MAX = 180
 
 VERT_MIN = 0
-INITIAL_VERT_MIN = 5
-VERT_UPPER = INITIAL_VERT_MIN + 10  # lift when grabbing from the upper level
-VERT_LOWER = INITIAL_VERT_MIN + 3   # lift when grabbing from the lower level
+INITIAL_VERT_UPPER = 5   # height when gripping on the upper level
+INITIAL_VERT_LOWER = 10  # height when gripping on the lower level
+VERT_UPPER = INITIAL_VERT_UPPER + 10  # lift after grabbing from the upper level
+VERT_LOWER = INITIAL_VERT_LOWER + 3   # lift after grabbing from the lower level
 
 RIGHT_MOTOR_SPEED = 98
 LEFT_MOTOR_SPEED = 100
@@ -50,7 +51,7 @@ DEAD_END_SPEED_FACTOR = 0.7   # fraction of normal speed once slowed down
 # (line following keeps running) so the same junction isn't detected twice
 STRAIGHT_THROUGH_GUARD_MS = 300
 
-TURN_APPROACH_TIME = {"S0": 0.6, "S0_SOUTH": 0.45, "LOADING_NS": 0.6, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4,
+TURN_APPROACH_TIME = {"S0": 0.6, "S0_SOUTH": 0.40, "LOADING_NS": 0.6, "C1": 0.6, "C2": 0.6, "C3": 0.6, "C4": 0.6, "C5": 0.6, "C6": 0.6, "AC": 0.4, "BC": 0.4,
                       "RACK_STEP_LEFT": 0.45, "RACK_STEP_RIGHT": 0.5}  # blind drive between rows in step_to_next_rack, by blind turn direction
 DEFAULT_TURN_APPROACH_TIME = 0.45
 SENSOR_DEAD_TIME = {"C1": 0.55, "C2": 0.55, "C3": 0.55, "C4": 0.55, "C5": 0.55, "C6": 0.55}
@@ -62,6 +63,13 @@ RACK_STEP_REVERSE_TIME = {"U": 1.10, "L": 1}  # how long to back out of an empty
 TURN_90_BLIND_TIME_LEFT = 0.7   # pivot time in turn_90_blind for roughly 90 degrees, turning left
 TURN_90_BLIND_TIME_RIGHT = 0.6  # pivot time in turn_90_blind for roughly 90 degrees, turning right
 RACK_STEP_SLOWDOWN_MS = 300    # time on the new line at full speed before slowing down for the dead end
+
+# Run timer
+RUN_TIME_MS = 5 * 60 * 1000     # total time allowed for the run
+MIN_TIME_LEFT_MS = 40 * 1000    # coming back from an upper rack, only carry on past S0 if there is more than this left
+TIME_PRINT_MS = 5000            # how often to print the elapsed time
+run_start_ms = 0                # set when the start button is pressed
+out_of_time = False             # set when the time check at S0 ends the run
 
 #Sensor Functions
 def get_line_vals():
@@ -123,6 +131,14 @@ def wait_for_start():
     while not start_button.on:
         sleep_ms(10)
 
+def elapsed_run_ms():
+    """Time since the run started. Unlike wait(), this keeps counting while the
+    robot is paused with the button."""
+    return time.ticks_diff(time.ticks_ms(), run_start_ms)
+
+def print_run_time(_timer):
+    print("Time: {:.1f} s".format(elapsed_run_ms() / 1000))
+
 
 def grab_box(level="L"): #Default level is lower level, "U" = upper level
     # creep forward a little past the dead end so the box is inside the gripper
@@ -130,7 +146,8 @@ def grab_box(level="L"): #Default level is lower level, "U" = upper level
     holding_box = True
     motorleft.off()
     motorright.off()
-    servo_vertical.set_angle(INITIAL_VERT_MIN)
+    servo_vertical.set_angle(INITIAL_VERT_UPPER if level == "U" else INITIAL_VERT_LOWER)
+    wait(0.3)  # let the vertical servo reach its height before gripping
     servo_horizontal.set_angle(GRAB_MIN)
     wait(1)
     if level == "U":
@@ -293,6 +310,10 @@ def approach_node(node, heading):
     return node
 
 def get_somewhere(source, dest, heading_initial):
+    """Drive from source to dest. Returns (heading, node we stopped at).
+    Coming from an upper rack, the time left is checked at S0. If there isn't enough,
+    the robot stops there instead of carrying on to dest, and out_of_time is set."""
+    global out_of_time
     next_dest = ""
 
     # Starting from a rack node (e.g. "B2L" or "B2U"): back out of it before navigating
@@ -361,7 +382,7 @@ def get_somewhere(source, dest, heading_initial):
                 heading = (heading + 1) % 4
             else:
                 prev_180 = True
-                if nodes[progress]=="A6U" or nodes[progress]=="B1U":
+                if nodes[progress]=="A6U" or nodes[progress]=="B1U" or nodes[progress]=="B6L":
                     turn_180(motorleft, motorright, turn_left=True)
                 else:
                     turn_180(motorleft, motorright, turn_left=False)
@@ -440,6 +461,20 @@ def get_somewhere(source, dest, heading_initial):
         # reached destination, update current node
         progress += 1
         curr_node = nodes[progress]
+
+        # Back at S0 from an upper rack: only carry on if there's enough time left
+        if curr_node == "S0" and source[-1] == "U":
+            time_left_ms = RUN_TIME_MS - elapsed_run_ms()
+            print("Time check at S0: {:.1f} s left".format(time_left_ms / 1000))
+            if time_left_ms > MIN_TIME_LEFT_MS:
+                print("Enough time, carrying on")
+            else:
+                print("Not enough time, stopping at S0")
+                out_of_time = True
+                dest = "S0"  # end the route here
+                # Box colour LEDs off; main() switches the yellow one off once it has stopped
+                red_LED.off()
+                green_LED.off()
 
         # Going straight through this junction: start the next leg with the guard timer
         # instead of a blocking wait, so line following carries on over the junction
@@ -559,7 +594,8 @@ def new_search_rack(heading, curr, level, side):
     """Search racks side+1+level up to side+6+level in order (e.g. B1U, B2U ... B6U).
     Drives to rack 1 with get_somewhere, then steps straight between neighbouring
     racks instead of going back through the junctions. Once a box is found it
-    delivers it with the normal get_somewhere route.
+    delivers it with the normal get_somewhere route. If the time check at S0 sets
+    out_of_time, it stops there still holding the box.
     Returns (success, heading, curr); success is 1 if a box was delivered, otherwise 0."""
     heading, curr = get_somewhere(curr, side + "1" + level, heading)
 
@@ -571,6 +607,8 @@ def new_search_rack(heading, curr, level, side):
         next_dest = detect_box(level)
         if next_dest != "":
             heading, curr = get_somewhere(curr, next_dest, heading)
+            if out_of_time:
+                return 0, heading, curr  # Stopped at S0, keep hold of the box
             drop_box()
             return 1, heading, curr  # Success
 
@@ -579,9 +617,13 @@ def new_search_rack(heading, curr, level, side):
 
 def optimal_rack_search(heading, curr):
     """Search all four racks, choosing the order from where each box is dropped.
+    Then search upper rack A again for a fifth box.
+    Ends early at S0, without moving the servos, if out_of_time is set.
     Returns (heading, curr) after the last rack."""
     # 1st: always upper rack A
     success, heading, curr = new_search_rack(heading, curr, "U", "A")
+    if out_of_time:
+        return heading, curr
     initialize_servos()
 
     # 2nd: the lower rack on the side we dropped the box
@@ -601,11 +643,22 @@ def optimal_rack_search(heading, curr):
         success, heading, curr = new_search_rack(heading, curr, "L", other)
         initialize_servos()
         success, heading, curr = new_search_rack(heading, curr, "U", "B")
+        if out_of_time:
+            return heading, curr
     else:
         success, heading, curr = new_search_rack(heading, curr, "U", "B")
+        if out_of_time:
+            return heading, curr
         initialize_servos()
         success, heading, curr = new_search_rack(heading, curr, "L", other)
     initialize_servos()
+
+    # 5th: go back to upper rack A for a fifth box. If all four bays have been
+    # used, mark them all as free again first.
+    if all(BAY_OCCUPIED.values()):
+        for bay in BAY_OCCUPIED:
+            BAY_OCCUPIED[bay] = 0
+    success, heading, curr = new_search_rack(heading, curr, "U", "A")
 
     return heading, curr
 
@@ -630,7 +683,13 @@ if __name__ == "__main__":
     green_LED.off()
     yellow_LED.off()
     wait_for_start()  # boots in the off state; first press starts the run
-    main()
+    run_start_ms = time.ticks_ms()
+    time_print_timer = Timer(period=TIME_PRINT_MS, mode=Timer.PERIODIC, callback=print_run_time)
+    try:
+        main()
+    finally:
+        time_print_timer.deinit()  # stop printing, even if the program is interrupted
+    print("Run finished: {:.1f} s".format(elapsed_run_ms() / 1000))
     # Run finished: return to the off state
     start_button.on = False
     Motor.set_enabled(False)
