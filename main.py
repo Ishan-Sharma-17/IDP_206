@@ -455,19 +455,6 @@ def get_somewhere(source, dest, heading_initial):
 
     return heading, next_dest
 
-
-    order = ["2", "4", "6", "3", "5", "1"]
-    for num in order:
-        next = side + num + level
-        heading, curr = get_somewhere(curr, next, heading)
-        next_dest = detect_box(level)
-        if next_dest != "":
-            heading, curr = get_somewhere(curr, next_dest, heading)
-            drop_box()
-            return 1, heading, curr #Success
-    heading, curr = get_somewhere(curr, "S0", heading) #TODO: Do we really need this?
-    return 0, heading, curr
-
 def turn_90_blind(motorleft, motorright, turn_left, speed=100):
     """Pivot on the spot by roughly 90 degrees, timed with no line sensing.
     Used where the sensors end up past the line we'd want to stop on."""
@@ -573,7 +560,7 @@ def new_search_rack(heading, curr, level, side):
     Drives to rack 1 with get_somewhere, then steps straight between neighbouring
     racks instead of going back through the junctions. Once a box is found it
     delivers it with the normal get_somewhere route.
-    Returns (success, heading, curr) like search_rack."""
+    Returns (success, heading, curr); success is 1 if a box was delivered, otherwise 0."""
     heading, curr = get_somewhere(curr, side + "1" + level, heading)
 
     for num in range(1, 7):
@@ -590,11 +577,11 @@ def new_search_rack(heading, curr, level, side):
     heading, curr = get_somewhere(curr, "S0", heading)
     return 0, heading, curr
 
-def main():
-    initialize_servos()
-
+def optimal_rack_search(heading, curr):
+    """Search all four racks, choosing the order from where each box is dropped.
+    Returns (heading, curr) after the last rack."""
     # 1st: always upper rack A
-    success, heading, curr = new_search_rack(0, "S0", "U", "A")
+    success, heading, curr = new_search_rack(heading, curr, "U", "A")
     initialize_servos()
 
     # 2nd: the lower rack on the side we dropped the box
@@ -619,6 +606,12 @@ def main():
         initialize_servos()
         success, heading, curr = new_search_rack(heading, curr, "L", other)
     initialize_servos()
+
+    return heading, curr
+
+def main():
+    initialize_servos()
+    heading, curr = optimal_rack_search(0, "S0")
 
     get_somewhere(curr, "S0", heading)
 
