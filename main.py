@@ -30,7 +30,6 @@ servo_horizontal = Servo(Pin(15)) #For grabbing box
 
 holding_box = False
 
-#TODO: Configure these values
 GRAB_MIN = 26
 GRAB_MAX = 180
 
@@ -58,8 +57,8 @@ SENSOR_DEAD_TIME = {"C1": 0.55, "C2": 0.55, "C3": 0.55, "C4": 0.55, "C5": 0.55, 
 DEFAULT_SENSOR_DEAD_TIME = 0.5
 BAY_OCCUPIED = {"NL1": 0, "NL2": 0, "SL1": 0, "SL2":0}
 
-# Rack-to-rack stepping (new_search_rack). All of these need tuning on the real track.
-RACK_STEP_REVERSE_TIME = {"U": 1.10, "L": 1}  # how long to back out of an empty rack before turning
+# Rack-to-rack stepping
+RACK_STEP_REVERSE_TIME = {"U": 1.10, "L": 1}  # how long to back out of an empty rack before turning whilst doing the new-search-rack function
 TURN_90_BLIND_TIME_LEFT = 0.7   # pivot time in turn_90_blind for roughly 90 degrees, turning left
 TURN_90_BLIND_TIME_RIGHT = 0.6  # pivot time in turn_90_blind for roughly 90 degrees, turning right
 RACK_STEP_SLOWDOWN_MS = 300    # time on the new line at full speed before slowing down for the dead end
@@ -456,7 +455,7 @@ def get_somewhere(source, dest, heading_initial):
 
     return heading, next_dest
 
-def search_rack(heading, curr, level, side):
+
     order = ["2", "4", "6", "3", "5", "1"]
     for num in order:
         next = side + num + level
@@ -593,13 +592,32 @@ def new_search_rack(heading, curr, level, side):
 
 def main():
     initialize_servos()
-    success, heading, curr = new_search_rack(0, "S0", "L", "A")
+
+    # 1st: always upper rack A
+    success, heading, curr = new_search_rack(0, "S0", "U", "A")
     initialize_servos()
-    success, heading, curr = new_search_rack(heading, curr, "U", "B")
+
+    # 2nd: the lower rack on the side we dropped the box
+    # (green -> SL -> lower B, red -> NL -> lower A). No box found: lower A.
+    if curr in ("SL1", "SL2"):
+        second, other = "B", "A"
+        other_bays = ("NL1", "NL2")
+    else:
+        second, other = "A", "B"
+        other_bays = ("SL1", "SL2")
+    success, heading, curr = new_search_rack(heading, curr, "L", second)
     initialize_servos()
-    success, heading, curr = new_search_rack(heading, curr, "U", "A")
-    initialize_servos()
-    success, heading, curr = new_search_rack(heading, curr, "L", "B")
+
+    # 3rd and 4th: if the box went to the other side, search the lower rack there and
+    # then the middle (upper B). Same side or no box found: middle first.
+    if curr in other_bays:
+        success, heading, curr = new_search_rack(heading, curr, "L", other)
+        initialize_servos()
+        success, heading, curr = new_search_rack(heading, curr, "U", "B")
+    else:
+        success, heading, curr = new_search_rack(heading, curr, "U", "B")
+        initialize_servos()
+        success, heading, curr = new_search_rack(heading, curr, "L", other)
     initialize_servos()
 
     get_somewhere(curr, "S0", heading)
