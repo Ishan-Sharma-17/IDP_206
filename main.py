@@ -64,6 +64,8 @@ TURN_90_BLIND_TIME_LEFT = 0.7   # pivot time in turn_90_blind for roughly 90 deg
 TURN_90_BLIND_TIME_RIGHT = 0.6  # pivot time in turn_90_blind for roughly 90 degrees, turning right
 RACK_STEP_SLOWDOWN_MS = 300    # time on the new line at full speed before slowing down for the dead end
 
+start_time = 0
+
 #Sensor Functions
 def get_line_vals():
     left = line_left.value()
@@ -120,9 +122,11 @@ def wait(seconds):
         if start_button.on:
             remaining_ms -= 10
 
-def wait_for_start():    
+def wait_for_start():   
+    global start_time 
     while not start_button.on:
         sleep_ms(10)
+    start_time = time.ticks_ms()
 
 def grab_box(level="L"): #Default level is lower level, "U" = upper level
     # creep forward a little past the dead end so the box is inside the gripper
@@ -615,8 +619,12 @@ def optimal_rack_search(heading, curr):
     if all(BAY_OCCUPIED.values()):
         for bay in BAY_OCCUPIED:
             BAY_OCCUPIED[bay] = 0
-    success, heading, curr = new_search_rack(heading, curr, "U", "A")
-
+    currentTime = time.ticks_ms()
+    if currentTime - start_time < 220000:  # Only do the fifth box if there's time left
+        success, heading, curr = new_search_rack(heading, curr, "U", "A")
+    else:
+        heading, curr = get_somewhere(curr, "A1U", heading)  #  TODO
+        heading, curr = get_somewhere(curr, "S0", heading)
     return heading, curr
 
 def main():
