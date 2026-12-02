@@ -429,7 +429,7 @@ def get_somewhere(source, dest, heading_initial):
             left_speed = LEFT_MOTOR_SPEED * speed_scale
             right_speed = RIGHT_MOTOR_SPEED * speed_scale
 
-            if after_sc and 500 <= sc_ms < 1000:
+            if after_sc and 800 <= sc_ms < 1300:
                 motorleft.Forward(left_speed)
                 motorright.Forward(right_speed)
             # Line correction using only the two middle sensors.
@@ -622,6 +622,8 @@ def optimal_rack_search(heading, curr):
     currentTime = time.ticks_ms()
     if currentTime - start_time < 220000:  # Only do the fifth box if there's time left
         success, heading, curr = new_search_rack(heading, curr, "U", "A")
+    elif (currentTime - start_time > 250000):
+        heading, curr = get_somewhere(curr, "S0", heading)
     else:
         heading, curr = get_somewhere(curr, "A1U", heading)  #  TODO
         heading, curr = get_somewhere(curr, "S0", heading)
