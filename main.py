@@ -625,7 +625,12 @@ def optimal_rack_search(heading, curr):
     elif (currentTime - start_time > 250000):
         heading, curr = get_somewhere(curr, "S0", heading)
     else:
-        heading, curr = get_somewhere(curr, "A1U", heading)  #  TODO
+        heading, curr = get_somewhere(curr, "A1U", heading)
+        heading, curr = get_somewhere(curr, "S0", heading)
+
+    currentTime = time.ticks_ms()
+    if currentTime - start_time < 250000:
+        heading, curr = get_somewhere(curr, "B1U", heading)
         heading, curr = get_somewhere(curr, "S0", heading)
     return heading, curr
 
