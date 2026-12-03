@@ -1,4 +1,4 @@
-from servo import Servo
+from Classes.servo import Servo
 from machine import Pin
 
 def main():

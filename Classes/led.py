@@ -1,5 +1,5 @@
 from machine import Pin, Timer
-from button import ToggleButton
+from Classes.button import ToggleButton
 
 class LED:
     def __init__(self, pin_num, flash_period, colour, button):

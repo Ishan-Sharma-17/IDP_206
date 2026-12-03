@@ -1,6 +1,6 @@
 from machine import Pin, PWM
 from utime import sleep
-from motor import Motor
+from Classes.motor import Motor
 
 def test_motor():
     motorleft = Motor(dirPin=4, PWMPin=5)

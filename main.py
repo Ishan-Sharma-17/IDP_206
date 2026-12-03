@@ -1,12 +1,13 @@
 from machine import Pin, PWM, ADC
 from utime import sleep_ms
-from path_finding import create_graph, find_path
-from motor import Motor
-from button import ToggleButton
-from led import LED
-from servo import Servo
+from Classes.path_finding import create_graph, find_path
+from Classes.motor import Motor
+from Classes.button import ToggleButton
+from Classes.led import LED
+from Classes.servo import Servo
 import time
 
+#Module Pin Definitions
 line_left = Pin(11, Pin.IN) #Left-most line sensor
 line_leftMid = Pin(10, Pin.IN) #Left middle line sensor
 line_right= Pin(9, Pin.IN) #Right-most line sensor
@@ -17,7 +18,6 @@ motorright = Motor(dirPin=7, PWMPin=6)
 
 start_button = ToggleButton(22, on_change=Motor.set_enabled, active_low=True)
 
-#TODO: Verify these pin numbers for LED
 yellow_LED = LED(12, 400, "Yellow", start_button)
 red_LED = LED(16, 400, "Red", start_button)
 green_LED = LED(14, 400, "Green", start_button)
@@ -28,6 +28,7 @@ ir_sensor = Pin(26, Pin.IN)
 servo_vertical = Servo(Pin(13)) #For vertical movement
 servo_horizontal = Servo(Pin(15)) #For grabbing box
 
+#Variables used for operation
 holding_box = False
 
 GRAB_MIN = 26
@@ -63,6 +64,8 @@ RACK_STEP_REVERSE_TIME = {"U": 1.10, "L": 1}  # how long to back out of an empty
 TURN_90_BLIND_TIME_LEFT = 0.7   # pivot time in turn_90_blind for roughly 90 degrees, turning left
 TURN_90_BLIND_TIME_RIGHT = 0.6  # pivot time in turn_90_blind for roughly 90 degrees, turning right
 RACK_STEP_SLOWDOWN_MS = 300    # time on the new line at full speed before slowing down for the dead end
+
+SECOND_LINE_TURN_NODES = ("C1", "C2", "C3", "C4", "C5", "C6")
 
 start_time = 0
 
@@ -128,6 +131,7 @@ def wait_for_start():
         sleep_ms(10)
     start_time = time.ticks_ms()
 
+#Grabber Functions
 def grab_box(level="L"): #Default level is lower level, "U" = upper level
     # creep forward a little past the dead end so the box is inside the gripper
     global holding_box
@@ -196,12 +200,9 @@ def turn_90(motorleft, motorright, turn_left, node=None, speed=100):
     motorleft.off()
     motorright.off()
 
-# Centre-column junctions where a 90-degree pivot sweeps over an extra line first,
-# so get_somewhere uses turn_90_second_line there instead of turn_90
-SECOND_LINE_TURN_NODES = ("C1", "C2", "C3", "C4", "C5", "C6")
-
 def is_second_line_turn(nodes, progress):
-    """True when turning at a centre-column node towards another centre-column node."""
+    # Centre-column junctions where a 90-degree pivot sweeps over an extra line first, so get_somewhere uses turn_90_second_line there instead of turn_90
+    # True when turning at a centre-column node towards another centre-column node.
     if progress + 1 >= len(nodes):
         return False
     return nodes[progress] in SECOND_LINE_TURN_NODES and nodes[progress + 1] in SECOND_LINE_TURN_NODES
@@ -288,7 +289,7 @@ def turn_180(motorleft, motorright, turn_left, speed=90):
     motorright.off()
 
 def approach_node(node, heading):
-    """Key for TURN_APPROACH_TIME when the approach time depends on the heading."""
+    #Key for TURN_APPROACH_TIME when the approach time depends on the heading.
     if node == "S0" and heading == 2:
         return "S0_SOUTH"  # arrived at S0 from SC
     # Loading area junctions (map S1/S2 = BS1/BS2 here): 0.6 s when facing North or South,
@@ -298,7 +299,7 @@ def approach_node(node, heading):
     return node
 
 def get_somewhere(source, dest, heading_initial):
-    """Drive from source to dest. Returns (heading, node we stopped at)."""
+    #Drive from source to dest. Returns (heading, node we stopped at).
     next_dest = ""
 
     # Starting from a rack node (e.g. "B2L" or "B2U"): back out of it before navigating
@@ -634,10 +635,10 @@ def optimal_rack_search(heading, curr):
         heading, curr = get_somewhere(curr, "S0", heading)
     return heading, curr
 
+#Main
 def main():
     initialize_servos()
     heading, curr = optimal_rack_search(0, "S0")
-    #success, heading, curr = new_search_rack(0, "S0", "U", "B")
 
     get_somewhere(curr, "S0", heading)
 

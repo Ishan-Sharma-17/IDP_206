@@ -1,5 +1,5 @@
 from machine import Pin, I2C
-from tof import VL53L0X
+from Classes.tof import VL53L0X
 from utime import sleep
 
 def main():
